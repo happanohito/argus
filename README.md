@@ -1,0 +1,64 @@
+# argus
+
+小規模な開発チーム向けのサーバー統合運用管理プラットフォーム。現在は開発用コンテナとログイン・管理画面が利用できます。
+
+## VS Codeで開発環境を開く
+
+DockerとVS CodeのDev Containers拡張機能を使います。リポジトリを開き、コマンドパレットで **Dev Containers: Reopen in Container** を選びます。初回は依存関係のインストール、Vueのビルド、アプリケーションキーの生成を自動で行います。PostgreSQLとLaravelが起動し、DBマイグレーションも実行されます。
+
+開発コンテナの起動時に、`APP_ENV=local` の開発DBへログイン用アカウントを自動で作成します。DBを作り直した場合も同じ情報でログインできます。既存のアカウントがある場合はそのパスワードを使ってください。
+
+- メールアドレス `developer@example.test`
+- 初期パスワード `argus-local-dev`
+
+ブラウザーで [http://localhost:8000](http://localhost:8000) を開きます。別のポートに転送された場合は、VS Codeの「ポート」ビューで `argus` のURLを確認します。Vueを編集したときはコンテナ内で `npm run build` を実行すると画面に反映されます。
+
+## テスト
+
+```bash
+php artisan test
+```
+
+Pestの認証テストはインメモリのSQLiteを使います。アプリ本体の開発用データはPostgreSQLに保存します。
+
+## Linux VMを監視する
+
+サーバー一覧で対象VMの「監視」を開き、トークンを発行します。発行画面に表示されたトークンを、VM上のエージェント実行ユーザーだけが読み取れるファイル（権限 `0600`）に保存します。再発行した場合はVM上のファイルを更新し、エージェントを再起動してください。
+
+Go 1.22以降の環境で、リポジトリの `agent/` から `go build -o argus-agent .` を実行します。VMと異なる環境でビルドするときは、`GOOS=linux` とVMのCPUに合う `GOARCH` を指定します。生成したバイナリをVMに置き、監視画面に表示された送信先を指定して起動します。
+
+```bash
+./argus-agent -endpoint 'https://argus.example/api/servers/1/metrics' -token-file ./argus.token
+```
+
+送信先にはVMから到達できるargusのHTTPS URLを指定します。開発環境の `localhost` はVMからの送信先にできません。リバースプロキシでTLSを終端する構成では、Laravelプロセスの `ARGUS_TRUSTED_PROXIES` 環境変数に信頼するプロキシのIPアドレスまたはCIDRをカンマ区切りで指定します。
+
+エージェントは30秒ごとにCPU・メモリ使用率を送信します。監視画面の「最新の状態に更新」で最新値を表示できます。最終受信から2分経つと受信途絶と表示されます。
+
+### WSLの開発環境とCompute Engine VMをSSHでつなぐ
+
+VS Codeの開発コンテナ内で `node scripts/dev-monitor-https.mjs` を起動します。VS Codeの「ポート」ビューで `8443` を手動で転送し、アクセス範囲をプライベートにします。HTTPSの受け口は監視APIのPOSTだけを受け付けます。
+
+WSLのターミナルでリポジトリを開き、次のコマンドでポートと証明書を確認します。`404` が返ればHTTPSの接続確認は成功です。
+
+```bash
+curl --cacert storage/app/private/argus-monitoring.crt \
+  -o /dev/null -sS -w '%{http_code}\n' https://127.0.0.1:8443/
+```
+
+同じWSL側でGoogle Cloud CLIにログインし、VM名・ゾーン・プロジェクトIDを指定してトンネルを開きます。VMの外部IPがなくIAP経由で接続する場合は、`--` の手前に `--tunnel-through-iap` を追加します。監視中は、コンテナのHTTPS受け口とこのトンネルを起動したままにします。
+
+```bash
+gcloud compute ssh VM_NAME --zone ZONE --project PROJECT_ID \
+  -- -N -o ExitOnForwardFailure=yes -R 127.0.0.1:8443:127.0.0.1:8443
+```
+
+VMへ転送するファイルはエージェントのバイナリと公開証明書 `storage/app/private/argus-monitoring.crt` です。VM側で `SSL_CERT_FILE` にその証明書を指定し、監視画面のURLにあるサーバーIDを下記の `SERVER_ID` に入れて起動します。証明書が更新された場合は、新しい公開証明書をVMにコピーします。
+
+```bash
+SSL_CERT_FILE="$PWD/argus-monitoring.crt" ./argus-agent \
+  -endpoint 'https://127.0.0.1:8443/api/servers/SERVER_ID/metrics' \
+  -token-file ./argus.token
+```
+
+設計判断は [docs/adr](docs/adr) に記録しています。

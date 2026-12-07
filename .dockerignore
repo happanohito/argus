@@ -1,0 +1,13 @@
+.git
+.agents
+.aws
+.codex
+.env*
+auth.json
+node_modules
+vendor
+public/build
+public/hot
+storage/logs/*.log
+storage/app/private/argus-monitoring.crt
+storage/app/private/argus-agent-linux-*

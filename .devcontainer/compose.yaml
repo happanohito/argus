@@ -1,0 +1,7 @@
+services:
+  app:
+    build:
+      target: development
+    command: ["php", "-S", "0.0.0.0:8000", "-t", "public"]
+    volumes:
+      - .:/app

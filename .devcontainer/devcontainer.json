@@ -1,0 +1,22 @@
+{
+  "name": "argus",
+  "dockerComposeFile": ["../compose.yaml", "compose.yaml"],
+  "service": "app",
+  "workspaceFolder": "/app",
+  "remoteUser": "dev",
+  "customizations": {
+    "vscode": {
+      "extensions": ["openai.chatgpt"]
+    }
+  },
+  "forwardPorts": [8000],
+  "portsAttributes": {
+    "8000": {
+      "label": "argus"
+    }
+  },
+  "initializeCommand": ["sh", "-c", "test -f \"$1/.env\" || cp \"$1/.env.example\" \"$1/.env\"", "sh", "${localWorkspaceFolder}"],
+  "postCreateCommand": "composer install --no-interaction && npm ci && npm run build && if grep -qx 'APP_KEY=' .env; then php artisan key:generate; fi",
+  "postStartCommand": "php artisan migrate --force --seed",
+  "waitFor": "postStartCommand"
+}
