@@ -16,7 +16,7 @@ COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
 
 FROM php-base AS development
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends git \
+    && apt-get install -y --no-install-recommends git openssh-client \
     && rm -rf /var/lib/apt/lists/* \
     && useradd --create-home --shell /bin/bash dev \
     && install -d -m 0700 -o dev -g dev /home/dev/.codex

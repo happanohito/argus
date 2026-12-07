@@ -9,10 +9,13 @@
       "extensions": ["openai.chatgpt"]
     }
   },
-  "forwardPorts": [8000],
+  "forwardPorts": [8000, "db:5432"],
   "portsAttributes": {
     "8000": {
       "label": "argus"
+    },
+    "db:5432": {
+      "label": "argus PostgreSQL"
     }
   },
   "initializeCommand": ["sh", "-c", "test -f \"$1/.env\" || cp \"$1/.env.example\" \"$1/.env\"", "sh", "${localWorkspaceFolder}"],
