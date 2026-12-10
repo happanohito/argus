@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import AppHeader from './AppHeader.vue';
 
-type ServerFields = { name: string; host: string; provider: string | null };
+type ServerFields = { name: string; host: string; notes: string | null };
 type Server = ServerFields & { id: number };
 
 defineProps<{
@@ -17,7 +17,7 @@ defineProps<{
 const fields = [
     { key: 'name', label: '表示名', required: true },
     { key: 'host', label: '接続先（IPアドレスまたはホスト名）', required: true },
-    { key: 'provider', label: 'クラウド事業者（任意）', required: false },
+    { key: 'notes', label: '備考（任意）', required: false },
 ] as const;
 </script>
 
@@ -37,7 +37,7 @@ const fields = [
                         <tr>
                             <th scope="col">表示名</th>
                             <th scope="col">接続先</th>
-                            <th scope="col">クラウド事業者</th>
+                            <th scope="col">備考</th>
                             <th scope="col">操作</th>
                         </tr>
                     </thead>
@@ -45,7 +45,7 @@ const fields = [
                         <tr v-for="server in servers" :key="server.id">
                             <th scope="row">{{ server.name }}</th>
                             <td>{{ server.host }}</td>
-                            <td>{{ server.provider || '—' }}</td>
+                            <td>{{ server.notes || '—' }}</td>
                             <td class="server-actions">
                                 <a :href="`/servers/${server.id}/monitoring`" :aria-label="`${server.name}の監視`">監視</a>
                                 <a :href="`/servers/${server.id}/edit#server-form`" :aria-label="`${server.name}を編集`">編集</a>

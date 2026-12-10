@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Server;
+use App\Models\ServerMetric;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
@@ -51,4 +52,43 @@ it('issues and rotates a token and shows the most recent authenticated metrics',
     $this->withToken($rotated)->postJson($endpoint, ['cpu_percent' => 0, 'memory_percent' => 100])->assertNoContent();
     $this->get($page)->assertViewHas('props', fn (array $props) => $props['receiving']
         && $props['cpuPercent'] === 0.0 && $props['memoryPercent'] === 100.0);
+    expect($server->metrics()->orderBy('received_at')->pluck('cpu_percent')->all())->toBe([25.25, 0.0]);
+});
+
+it('shows only the selected server metrics from the last hour in time order', function () {
+    $this->freezeSecond();
+    $server = Server::create(['name' => 'VM', 'host' => 'vm.internal']);
+    $otherServer = Server::create(['name' => '別のVM', 'host' => 'other.internal']);
+    $this->actingAs(User::factory()->create());
+
+    $oldest = now()->subHour();
+    $recent = now()->subSeconds(30);
+    $server->metrics()->create(['cpu_percent' => 0, 'memory_percent' => 75, 'received_at' => $recent]);
+    $server->metrics()->create(['cpu_percent' => 50, 'memory_percent' => 25, 'received_at' => $oldest]);
+    $server->metrics()->create(['cpu_percent' => 100, 'memory_percent' => 0, 'received_at' => now()->subSeconds(3601)]);
+    $otherServer->metrics()->create(['cpu_percent' => 1, 'memory_percent' => 1, 'received_at' => $recent]);
+
+    $this->get(route('servers.monitoring.show', $server))
+        ->assertOk()
+        ->assertViewHas('props', fn (array $props) => $props['historyEnd'] === now()->timestamp
+            && $props['history'] === [
+                ['timestamp' => $oldest->timestamp, 'cpuPercent' => 50.0, 'memoryPercent' => 25.0],
+                ['timestamp' => $recent->timestamp, 'cpuPercent' => 0.0, 'memoryPercent' => 75.0],
+            ]);
+});
+
+it('prunes metrics after 24 hours and retains the server latest values', function () {
+    $this->freezeSecond();
+    $server = Server::create(['name' => 'VM', 'host' => 'vm.internal']);
+    $otherServer = Server::create(['name' => '別のVM', 'host' => 'other.internal']);
+    $cutoff = now()->subDay();
+    $server->forceFill(['cpu_percent' => 60, 'memory_percent' => 40, 'metrics_received_at' => $cutoff])->save();
+    $expired = $server->metrics()->create(['cpu_percent' => 60, 'memory_percent' => 40, 'received_at' => $cutoff]);
+    $retained = $otherServer->metrics()->create(['cpu_percent' => 31, 'memory_percent' => 12, 'received_at' => now()->subSeconds(86399)]);
+
+    $this->artisan('model:prune', ['--model' => [ServerMetric::class]])->assertSuccessful();
+
+    $this->assertModelMissing($expired);
+    $this->assertModelExists($retained);
+    expect($server->refresh()->cpu_percent)->toBe(60.0);
 });

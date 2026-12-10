@@ -3,6 +3,7 @@
 use App\Models\Server;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 
 uses(RefreshDatabase::class);
 
@@ -20,7 +21,7 @@ it('requires login for listing, registering, and editing servers', function () {
 
 it('registers a server, lists it, and updates it through the edit form', function () {
     $this->actingAs(User::factory()->create());
-    $details = ['name' => 'Compute Engine VM', 'host' => '192.0.2.10', 'provider' => 'Google Cloud'];
+    $details = ['name' => 'Compute Engine VM', 'host' => '192.0.2.10', 'notes' => 'Google Cloud・監視デモ用'];
 
     $this->post(route('servers.store'), $details)->assertRedirect(route('servers.index'));
     $this->assertDatabaseHas('servers', $details);
@@ -28,24 +29,41 @@ it('registers a server, lists it, and updates it through the edit form', functio
     $server = Server::query()->sole();
     $this->get(route('servers.index'))
         ->assertOk()
-        ->assertViewHas('props', fn (array $props) => $props['servers']->sole()->only(['name', 'host', 'provider']) === $details);
+        ->assertViewHas('props', fn (array $props) => $props['servers']->sole()->only(['name', 'host', 'notes']) === $details);
     $this->get(route('servers.edit', $server))
         ->assertOk()
         ->assertViewHas('props', fn (array $props) => $props['editing'] && $props['values'] === $details);
 
-    $updated = ['name' => 'Internal VM', 'host' => 'vm-1.internal', 'provider' => ''];
+    $updated = ['name' => 'Internal VM', 'host' => 'vm-1.internal', 'notes' => '夜間は停止'];
     $this->patch(route('servers.update', $server), $updated)->assertRedirect(route('servers.index'));
-    $this->assertDatabaseHas('servers', ['id' => $server->id, ...$updated, 'provider' => null]);
+    $this->assertDatabaseHas('servers', ['id' => $server->id, ...$updated]);
+
+    $this->patch(route('servers.update', $server), [...$updated, 'notes' => ''])->assertRedirect(route('servers.index'));
+    $this->assertDatabaseHas('servers', ['id' => $server->id, ...$updated, 'notes' => null]);
     $this->assertDatabaseCount('servers', 1);
 });
 
-it('accepts an IPv6 address without specifying a provider', function () {
+it('accepts an IPv6 address without specifying notes', function () {
     $this->actingAs(User::factory()->create());
 
     $this->post(route('servers.store'), ['name' => 'IPv6 VM', 'host' => '2001:db8::10'])
         ->assertRedirect(route('servers.index'));
 
-    $this->assertDatabaseHas('servers', ['host' => '2001:db8::10', 'provider' => null]);
+    $this->assertDatabaseHas('servers', ['host' => '2001:db8::10', 'notes' => null]);
+});
+
+it('keeps existing provider values and empty fields when migrating to notes', function () {
+    $migration = require database_path('migrations/2026_12_10_000001_rename_server_provider_to_notes.php');
+    $migration->down();
+    DB::table('servers')->insert([
+        ['name' => 'Compute Engine VM', 'host' => 'vm.internal', 'provider' => 'Google Cloud'],
+        ['name' => 'Internal VM', 'host' => 'other.internal', 'provider' => null],
+    ]);
+
+    $migration->up();
+
+    $this->assertDatabaseHas('servers', ['host' => 'vm.internal', 'notes' => 'Google Cloud']);
+    $this->assertDatabaseHas('servers', ['host' => 'other.internal', 'notes' => null]);
 });
 
 it('rejects invalid hosts without changing the stored server', function () {

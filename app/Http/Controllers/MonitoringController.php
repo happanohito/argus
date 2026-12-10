@@ -3,9 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Models\Server;
+use App\Models\ServerMetric;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 
 class MonitoringController extends Controller
 {
@@ -42,11 +44,18 @@ class MonitoringController extends Controller
             'memory_percent' => ['required', $percentage],
         ]);
 
-        $updated = Server::query()->whereKey($server->getKey())
-            ->where('monitoring_token_hash', $hash)
-            ->update([...$metrics, 'metrics_received_at' => now()]);
+        DB::transaction(function () use ($server, $hash, $metrics): void {
+            $authenticatedServer = Server::query()->whereKey($server->getKey())
+                ->where('monitoring_token_hash', $hash)
+                ->lockForUpdate()
+                ->first();
 
-        abort_unless($updated, 401);
+            abort_unless($authenticatedServer, 401);
+
+            $receivedAt = now();
+            $authenticatedServer->forceFill([...$metrics, 'metrics_received_at' => $receivedAt])->save();
+            $authenticatedServer->metrics()->create([...$metrics, 'received_at' => $receivedAt]);
+        });
 
         return response()->noContent();
     }
@@ -54,6 +63,17 @@ class MonitoringController extends Controller
     private function page(Server $server, ?string $token = null): Response
     {
         $receivedAt = $server->metrics_received_at;
+        $now = now()->toImmutable();
+        $history = $server->metrics()
+            ->whereBetween('received_at', [$now->subHour(), $now])
+            ->orderBy('received_at')
+            ->orderBy('id')
+            ->get(['cpu_percent', 'memory_percent', 'received_at'])
+            ->map(fn (ServerMetric $metric): array => [
+                'timestamp' => $metric->received_at->timestamp,
+                'cpuPercent' => $metric->cpu_percent,
+                'memoryPercent' => $metric->memory_percent,
+            ])->all();
 
         return response()->view('app', [
             'page' => 'monitoring',
@@ -63,7 +83,9 @@ class MonitoringController extends Controller
                 'cpuPercent' => $server->cpu_percent,
                 'memoryPercent' => $server->memory_percent,
                 'receivedAt' => $receivedAt?->toIso8601String(),
-                'receiving' => $receivedAt !== null && $receivedAt->isAfter(now()->subMinutes(2)),
+                'receiving' => $receivedAt !== null && $receivedAt->isAfter($now->subMinutes(2)),
+                'history' => $history,
+                'historyEnd' => $now->timestamp,
                 'hasToken' => $server->monitoring_token_hash !== null,
                 'newToken' => $token,
                 'endpoint' => route('api.server-metrics.store', $server),

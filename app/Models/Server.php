@@ -5,11 +5,17 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['name', 'host', 'provider'])]
+#[Fillable(['name', 'host', 'notes'])]
 #[Hidden(['monitoring_token_hash'])]
 class Server extends Model
 {
+    public function metrics(): HasMany
+    {
+        return $this->hasMany(ServerMetric::class);
+    }
+
     protected function casts(): array
     {
         return [

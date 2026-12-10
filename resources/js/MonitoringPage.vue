@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import AppHeader from './AppHeader.vue';
+import MonitoringChart from './MonitoringChart.vue';
 
 defineProps<{
     csrfToken: string;
@@ -8,6 +9,8 @@ defineProps<{
     memoryPercent: number | null;
     receivedAt: string | null;
     receiving: boolean;
+    history: Array<{ timestamp: number; cpuPercent: number; memoryPercent: number }>;
+    historyEnd: number;
     hasToken: boolean;
     newToken: string | null;
     endpoint: string;
@@ -40,6 +43,15 @@ const formatDate = (value: string) => new Date(value).toLocaleString('ja-JP');
                 </div>
             </dl>
             <a :href="`/servers/${server.id}/monitoring`">最新の状態に更新</a>
+        </section>
+
+        <section class="panel monitoring-history" aria-labelledby="history-heading">
+            <h2 id="history-heading">直近1時間の使用率</h2>
+            <p v-if="history.length === 0" class="empty">この時間帯の測定値はありません。</p>
+            <template v-else>
+                <MonitoringChart label="CPU使用率" metric="cpuPercent" color="#9ddbc2" :end="historyEnd" :points="history" />
+                <MonitoringChart label="メモリ使用率" metric="memoryPercent" color="#9cc8f0" :end="historyEnd" :points="history" />
+            </template>
         </section>
 
         <section class="panel" aria-labelledby="agent-heading">

@@ -37,7 +37,7 @@ class ServerController extends Controller
     private function page(Request $request, ?Server $server = null): View
     {
         $values = [];
-        foreach (['name', 'host', 'provider'] as $field) {
+        foreach (['name', 'host', 'notes'] as $field) {
             $value = $request->old($field, $server?->getAttribute($field));
             $values[$field] = is_string($value) ? $value : '';
         }
@@ -46,7 +46,7 @@ class ServerController extends Controller
             'page' => 'servers',
             'props' => [
                 'csrfToken' => csrf_token(),
-                'servers' => Server::query()->orderBy('name')->orderBy('id')->get(['id', 'name', 'host', 'provider']),
+                'servers' => Server::query()->orderBy('name')->orderBy('id')->get(['id', 'name', 'host', 'notes']),
                 'editing' => $server !== null,
                 'formAction' => $server ? route('servers.update', $server, absolute: false) : route('servers.store', absolute: false),
                 'values' => $values,

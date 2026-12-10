@@ -1,5 +1,7 @@
 # ADR 0005 GoエージェントによるVM監視
 
+監視画面の時系列表示と履歴の保存仕様は [ADR 0006](0006-monitoring-history.md) で追加した。
+
 ## 決定
 
 - 最初の対象はGoogle CloudのLinux VMとする。Goエージェントが30秒ごとにCPU・メモリ使用率を測り、VMからargusへHTTPSで送る。

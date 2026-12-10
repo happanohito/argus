@@ -21,7 +21,7 @@ class SaveServerRequest extends FormRequest
                     $fail('接続先にはIPアドレスまたはホスト名を入力してください。');
                 }
             }],
-            'provider' => ['nullable', 'string', 'max:255'],
+            'notes' => ['nullable', 'string', 'max:255'],
         ];
     }
 
@@ -36,6 +36,6 @@ class SaveServerRequest extends FormRequest
 
     public function attributes(): array
     {
-        return ['name' => '表示名', 'host' => '接続先', 'provider' => 'クラウド事業者'];
+        return ['name' => '表示名', 'host' => '接続先', 'notes' => '備考'];
     }
 }
