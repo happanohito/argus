@@ -60,6 +60,43 @@ docker compose -f compose.prod.yaml exec app php artisan argus:user:create admin
 docker compose -f compose.prod.yaml exec app php artisan argus:user:grant-admin admin@example.com
 ```
 
+### HTTPSを有効にする
+
+ドメインのAレコードがVMの固定IPを指し、HTTPでVMへ到達できてから実行します。VMにCertbotを入れ、Webrootを作成します。
+
+```bash
+sudo apt-get update
+sudo apt-get install -y certbot
+sudo install -d -m 0755 /var/www/certbot/.well-known/acme-challenge
+```
+
+Certbot連携を含むNginxイメージを更新し、HTTPのまま起動します。
+
+```bash
+docker compose -f compose.prod.yaml build web
+docker compose -f compose.prod.yaml up -d --force-recreate web
+```
+
+有効なメールアドレスを指定して証明書を取得します。
+
+```bash
+sudo certbot certonly --webroot -w /var/www/certbot \
+  -d happanohito.tokyo --email YOUR_EMAIL \
+  --agree-tos --no-eff-email
+```
+
+証明書取得後にNginxを再作成すると、HTTPS設定へ切り替わります。更新タイマーと更新後のNginx再読み込みも有効にします。
+
+```bash
+docker compose -f compose.prod.yaml up -d --force-recreate web
+sudo systemctl enable --now certbot.timer
+sudo ln -sfn "$(pwd)/scripts/reload-nginx-after-certbot.sh" \
+  /etc/letsencrypt/renewal-hooks/deploy/reload-argus-nginx
+curl -I --max-time 10 https://happanohito.tokyo/up
+```
+
+`YOUR_EMAIL` は証明書更新通知を受け取れるメールアドレスに置き換えてください。証明書を取得するまではNginxはHTTP設定で起動し、取得後の再作成でHTTPSへ切り替わります。
+
 ## Linux VMを監視する
 
 サーバー一覧で対象VMの「編集」を開き、「エージェント設定」を展開してトークンを発行します。表示されたトークンを、VM上のエージェント実行ユーザーだけが読み取れるファイル（権限 `0600`）に保存します。再発行した場合はVM上のファイルを更新し、エージェントを再起動してください。

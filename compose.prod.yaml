@@ -24,6 +24,10 @@ services:
     image: argus-web:production
     ports:
       - "80:80"
+      - "443:443"
+    volumes:
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+      - /var/www/certbot:/var/www/certbot:ro
     depends_on:
       app:
         condition: service_started
