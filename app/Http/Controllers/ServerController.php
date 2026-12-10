@@ -7,6 +7,7 @@ use App\Models\Server;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 
 class ServerController extends Controller
 {
@@ -34,7 +35,15 @@ class ServerController extends Controller
         return to_route('servers.index')->with('status', 'サーバー情報を更新しました。');
     }
 
-    private function page(Request $request, ?Server $server = null): View
+    public function issueMonitoringToken(Request $request, Server $server): Response
+    {
+        $token = bin2hex(random_bytes(32));
+        $server->forceFill(['monitoring_token_hash' => hash('sha256', $token)])->save();
+
+        return response($this->page($request, $server, $token))->header('Cache-Control', 'no-store');
+    }
+
+    private function page(Request $request, ?Server $server = null, ?string $token = null): View
     {
         $values = [];
         foreach (['name', 'host', 'notes'] as $field) {
@@ -52,6 +61,13 @@ class ServerController extends Controller
                 'values' => $values,
                 'errors' => (object) ($request->session()->get('errors')?->getMessages() ?? []),
                 'status' => $request->session()->get('status', ''),
+                'agentSettings' => $server === null ? null : [
+                    'tokenAction' => route('servers.monitoring.token', $server, absolute: false),
+                    'hasToken' => $server->monitoring_token_hash !== null,
+                    'newToken' => $token,
+                    'endpoint' => route('api.server-metrics.store', $server),
+                    'endpointPath' => route('api.server-metrics.store', $server, absolute: false),
+                ],
             ],
         ]);
     }

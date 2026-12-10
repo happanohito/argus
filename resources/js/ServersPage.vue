@@ -12,6 +12,13 @@ defineProps<{
     values: ServerFields;
     errors: Partial<Record<keyof ServerFields, string[]>>;
     status: string;
+    agentSettings: {
+        tokenAction: string;
+        hasToken: boolean;
+        newToken: string | null;
+        endpoint: string;
+        endpointPath: string;
+    } | null;
 }>();
 
 const fields = [
@@ -80,6 +87,23 @@ const fields = [
                     <a v-if="editing" href="/servers">キャンセル</a>
                 </div>
             </form>
+
+            <details v-if="agentSettings" id="agent-settings" class="server-agent-settings" :open="agentSettings.newToken !== null">
+                <summary>エージェント設定</summary>
+                <p v-if="agentSettings.endpoint.startsWith('https://')">送信先 <code>{{ agentSettings.endpoint }}</code></p>
+                <p v-else>VMから到達できるargusのHTTPS URLに <code>{{ agentSettings.endpointPath }}</code> を付けて送信先に設定します。</p>
+                <template v-if="agentSettings.newToken">
+                    <p>このトークンをエージェントの設定に保存してください。この画面でのみ表示されます。</p>
+                    <code>{{ agentSettings.newToken }}</code>
+                </template>
+                <form v-else :action="`${agentSettings.tokenAction}#agent-settings`" method="post">
+                    <input type="hidden" name="_token" :value="csrfToken">
+                    <p v-if="agentSettings.hasToken">再発行すると、現在のトークンはすぐに無効になります。</p>
+                    <div>
+                        <button class="secondary" type="submit">{{ agentSettings.hasToken ? 'トークンを再発行' : 'トークンを発行' }}</button>
+                    </div>
+                </form>
+            </details>
         </section>
     </main>
 </template>

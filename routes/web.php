@@ -26,6 +26,6 @@ Route::middleware('auth')->group(function (): void {
     Route::resource('servers', ServerController::class)->only(['index', 'store', 'edit', 'update']);
     Route::get('/servers/{server}/monitoring', [MonitoringController::class, 'show'])->name('servers.monitoring.show');
     Route::get('/servers/{server}/monitoring/snapshot', [MonitoringController::class, 'snapshot'])->name('servers.monitoring.snapshot');
-    Route::post('/servers/{server}/monitoring/token', [MonitoringController::class, 'issueToken'])->name('servers.monitoring.token');
+    Route::post('/servers/{server}/monitoring/token', [ServerController::class, 'issueMonitoringToken'])->name('servers.monitoring.token');
     Route::post('/logout', [SessionController::class, 'destroy'])->name('logout');
 });

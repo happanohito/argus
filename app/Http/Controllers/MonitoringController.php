@@ -14,20 +14,20 @@ class MonitoringController extends Controller
 {
     public function show(Server $server): Response
     {
-        return $this->page($server);
+        return response()->view('app', [
+            'page' => 'monitoring',
+            'props' => [
+                'csrfToken' => csrf_token(),
+                'server' => $server->only(['id', 'name', 'host']),
+                ...$this->snapshotData($server),
+                'snapshotPath' => route('servers.monitoring.snapshot', $server, absolute: false),
+            ],
+        ])->header('Cache-Control', 'no-store');
     }
 
     public function snapshot(Server $server): JsonResponse
     {
         return response()->json($this->snapshotData($server))->header('Cache-Control', 'no-store');
-    }
-
-    public function issueToken(Server $server): Response
-    {
-        $token = bin2hex(random_bytes(32));
-        $server->forceFill(['monitoring_token_hash' => hash('sha256', $token)])->save();
-
-        return $this->page($server, $token);
     }
 
     public function ingest(Request $request, Server $server): Response
@@ -64,23 +64,6 @@ class MonitoringController extends Controller
         });
 
         return response()->noContent();
-    }
-
-    private function page(Server $server, ?string $token = null): Response
-    {
-        return response()->view('app', [
-            'page' => 'monitoring',
-            'props' => [
-                'csrfToken' => csrf_token(),
-                'server' => $server->only(['id', 'name', 'host']),
-                ...$this->snapshotData($server),
-                'snapshotPath' => route('servers.monitoring.snapshot', $server, absolute: false),
-                'hasToken' => $server->monitoring_token_hash !== null,
-                'newToken' => $token,
-                'endpoint' => route('api.server-metrics.store', $server),
-                'endpointPath' => route('api.server-metrics.store', $server, absolute: false),
-            ],
-        ])->header('Cache-Control', 'no-store');
     }
 
     private function snapshotData(Server $server): array

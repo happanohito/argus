@@ -16,10 +16,6 @@ const props = defineProps<MonitoringSnapshot & {
     csrfToken: string;
     server: { id: number; name: string; host: string };
     snapshotPath: string;
-    hasToken: boolean;
-    newToken: string | null;
-    endpoint: string;
-    endpointPath: string;
 }>();
 
 const snapshot = ref<MonitoringSnapshot>({
@@ -84,7 +80,10 @@ const formatDate = (value: string) => new Date(value).toLocaleString('ja-JP');
     <AppHeader :csrf-token="csrfToken" current="servers" />
 
     <main class="dashboard monitoring">
-        <a href="/servers">サーバー一覧に戻る</a>
+        <nav class="monitoring-navigation" aria-label="サーバー">
+            <a href="/servers">サーバー一覧に戻る</a>
+            <a :href="`/servers/${server.id}/edit#server-form`">編集</a>
+        </nav>
         <h1>{{ server.name }} の監視</h1>
         <p class="empty">{{ server.host }}</p>
 
@@ -109,28 +108,13 @@ const formatDate = (value: string) => new Date(value).toLocaleString('ja-JP');
             </p>
         </section>
 
-        <section class="panel monitoring-history" aria-labelledby="history-heading">
+        <section class="monitoring-history" aria-labelledby="history-heading">
             <h2 id="history-heading">直近1時間の使用率</h2>
-            <p v-if="snapshot.history.length === 0" class="empty">この時間帯の測定値はありません。</p>
+            <p v-if="snapshot.history.length === 0" class="panel empty">この時間帯の測定値はありません。</p>
             <template v-else>
-                <MonitoringChart label="CPU使用率" metric="cpuPercent" color="#9ddbc2" :end="snapshot.historyEnd" :points="snapshot.history" />
-                <MonitoringChart label="メモリ使用率" metric="memoryPercent" color="#9cc8f0" :end="snapshot.historyEnd" :points="snapshot.history" />
+                <MonitoringChart class="panel" label="CPU使用率" metric="cpuPercent" color="#9ddbc2" :end="snapshot.historyEnd" :points="snapshot.history" />
+                <MonitoringChart class="panel" label="メモリ使用率" metric="memoryPercent" color="#9cc8f0" :end="snapshot.historyEnd" :points="snapshot.history" />
             </template>
-        </section>
-
-        <section class="panel" aria-labelledby="agent-heading">
-            <h2 id="agent-heading">エージェント設定</h2>
-            <p v-if="endpoint.startsWith('https://')">送信先 <code>{{ endpoint }}</code></p>
-            <p v-else>VMから到達できるargusのHTTPS URLに <code>{{ endpointPath }}</code> を付けて送信先に設定します。</p>
-            <template v-if="newToken">
-                <p>このトークンをエージェントの設定に保存してください。この画面でのみ表示されます。</p>
-                <code class="monitoring-token">{{ newToken }}</code>
-            </template>
-            <form v-else :action="`/servers/${server.id}/monitoring/token`" method="post">
-                <input type="hidden" name="_token" :value="csrfToken">
-                <p v-if="hasToken">再発行すると、現在のトークンはすぐに無効になります。</p>
-                <button type="submit">{{ hasToken ? 'トークンを再発行' : 'トークンを発行' }}</button>
-            </form>
         </section>
     </main>
 </template>

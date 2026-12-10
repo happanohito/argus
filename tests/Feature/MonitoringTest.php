@@ -24,17 +24,24 @@ it('issues and rotates a token and shows the most recent authenticated metrics',
     $page = route('servers.monitoring.show', $server);
     $snapshot = route('servers.monitoring.snapshot', $server);
     $issue = route('servers.monitoring.token', $server);
+    $edit = route('servers.edit', $server);
     $endpoint = 'https://localhost'.route('api.server-metrics.store', $server, absolute: false);
     $sample = ['cpu_percent' => 25.25, 'memory_percent' => 50.5];
 
-    $this->get($page)->assertOk()->assertViewHas('props', fn (array $props) => $props['receivedAt'] === null);
+    $this->get($page)->assertOk()->assertViewHas('props', fn (array $props) => $props['receivedAt'] === null
+        && ! array_key_exists('agentSettings', $props));
+    $this->get(route('servers.index'))->assertViewHas('props', fn (array $props) => $props['agentSettings'] === null);
+    $this->get($edit)->assertOk()->assertViewHas('props', fn (array $props) => $props['agentSettings']['newToken'] === null
+        && ! $props['agentSettings']['hasToken']);
 
-    $issued = $this->post($issue)->assertOk();
-    $token = $issued->original->getData()['props']['newToken'];
+    $issued = $this->post($issue)->assertOk()->assertViewHas('page', 'servers');
+    $token = $issued->original->getData()['props']['agentSettings']['newToken'];
     expect($issued->headers->get('Cache-Control'))->toContain('no-store');
     expect($server->refresh()->monitoring_token_hash)->toBe(hash('sha256', $token));
     expect($server->toArray())->not->toHaveKey('monitoring_token_hash');
     $this->get($page)->assertDontSee($token);
+    $this->get($edit)->assertDontSee($token)->assertViewHas('props', fn (array $props) => $props['agentSettings']['newToken'] === null
+        && $props['agentSettings']['hasToken']);
 
     $this->postJson($endpoint, $sample)->assertUnauthorized();
     $this->withToken($token)->postJson(str_replace('https://', 'http://', $endpoint), $sample)->assertForbidden();
@@ -59,7 +66,7 @@ it('issues and rotates a token and shows the most recent authenticated metrics',
     $this->get($page)->assertViewHas('props', fn (array $props) => ! $props['receiving'] && $props['receivedAt'] !== null);
     $this->getJson($snapshot)->assertOk()->assertJsonPath('receiving', false);
 
-    $rotated = $this->post($issue)->assertOk()->original->getData()['props']['newToken'];
+    $rotated = $this->post($issue)->assertOk()->original->getData()['props']['agentSettings']['newToken'];
     expect($rotated)->not->toBe($token);
     $this->withToken($token)->postJson($endpoint, $sample)->assertUnauthorized();
     $this->withToken($rotated)->postJson($endpoint, ['cpu_percent' => 0, 'memory_percent' => 100])->assertNoContent();

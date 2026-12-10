@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, useTemplateRef, watch } from 'vue';
+import { computed, onMounted, onUnmounted, useTemplateRef, watch } from 'vue';
 
 const props = defineProps<{
     label: string;
@@ -17,6 +17,14 @@ const formatTime = new Intl.DateTimeFormat('ja-JP', {
     minute: '2-digit',
     hourCycle: 'h23',
 });
+const timeLabels = computed(() => [
+    props.end - windowSeconds,
+    props.end - windowSeconds / 2,
+    props.end,
+].map((timestamp) => {
+    const time = new Date(timestamp * 1000);
+    return { dateTime: time.toISOString(), displayTime: formatTime.format(time) };
+}));
 
 function draw() {
     const element = canvas.value;
@@ -31,15 +39,14 @@ function draw() {
     element.height = Math.round(height * scale);
     context.setTransform(scale, 0, 0, scale, 0, 0);
 
-    const left = 43;
-    const right = width - 18;
+    const colors = getComputedStyle(element);
+    const left = Number.parseFloat(colors.getPropertyValue('--chart-inset-left'));
+    const right = width - Number.parseFloat(colors.getPropertyValue('--chart-inset-right'));
     const top = 10;
-    const bottom = height - 26;
+    const bottom = height - 10;
     const start = props.end - windowSeconds;
     const x = (timestamp: number) => left + (timestamp - start) / windowSeconds * (right - left);
     const y = (value: number) => bottom - value / 100 * (bottom - top);
-    const colors = getComputedStyle(element);
-
     context.strokeStyle = colors.getPropertyValue('--border').trim();
     context.fillStyle = colors.getPropertyValue('--muted').trim();
     context.font = `11px ${colors.fontFamily}`;
@@ -47,6 +54,7 @@ function draw() {
     context.textBaseline = 'middle';
 
     for (const value of [0, 25, 50, 75, 100]) {
+        context.setLineDash(value === 0 ? [3, 3] : []);
         context.beginPath();
         context.moveTo(left, y(value));
         context.lineTo(right, y(value));
@@ -54,13 +62,7 @@ function draw() {
         context.fillText(`${value}%`, left - 8, y(value));
     }
 
-    context.textAlign = 'left';
-    context.fillText(formatTime.format(start * 1000), left, bottom + 14);
-    context.textAlign = 'center';
-    context.fillText(formatTime.format((start + windowSeconds / 2) * 1000), (left + right) / 2, bottom + 14);
-    context.textAlign = 'right';
-    context.fillText(formatTime.format(props.end * 1000), right, bottom + 14);
-
+    context.setLineDash([]);
     context.strokeStyle = props.color;
     context.fillStyle = props.color;
     context.lineWidth = 2;
@@ -83,10 +85,11 @@ function draw() {
 
     context.stroke();
     context.beginPath();
-    const radius = 2;
     for (const point of props.points) {
+        const value = point[props.metric];
+        const radius = value === 0 ? 3 : 2;
         const positionX = x(point.timestamp);
-        const positionY = y(point[props.metric]);
+        const positionY = y(value);
         context.moveTo(positionX + radius, positionY);
         context.arc(positionX, positionY, radius, 0, 2 * Math.PI);
     }
@@ -109,5 +112,8 @@ watch(() => [props.points, props.end, props.metric, props.color], draw);
     <figure class="monitoring-chart">
         <figcaption>{{ label }}</figcaption>
         <canvas ref="chart" role="img" :aria-label="`直近1時間の${label}、${points.length}件の測定値`" />
+        <div class="monitoring-chart-time">
+            <time v-for="tick in timeLabels" :key="tick.dateTime" :datetime="tick.dateTime">{{ tick.displayTime }}</time>
+        </div>
     </figure>
 </template>
