@@ -7,10 +7,11 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
 
-it('requires a login to view monitoring and issue a token', function () {
+it('requires a login to view monitoring, fetch measurements, and issue a token', function () {
     $server = Server::create(['name' => 'VM', 'host' => 'vm.internal']);
 
     $this->get(route('servers.monitoring.show', $server))->assertRedirect(route('login'));
+    $this->getJson(route('servers.monitoring.snapshot', $server))->assertUnauthorized();
     $this->post(route('servers.monitoring.token', $server))->assertRedirect(route('login'));
     expect($server->refresh()->monitoring_token_hash)->toBeNull();
 });
@@ -21,6 +22,7 @@ it('issues and rotates a token and shows the most recent authenticated metrics',
     $this->actingAs(User::factory()->create());
 
     $page = route('servers.monitoring.show', $server);
+    $snapshot = route('servers.monitoring.snapshot', $server);
     $issue = route('servers.monitoring.token', $server);
     $endpoint = 'https://localhost'.route('api.server-metrics.store', $server, absolute: false);
     $sample = ['cpu_percent' => 25.25, 'memory_percent' => 50.5];
@@ -43,8 +45,19 @@ it('issues and rotates a token and shows the most recent authenticated metrics',
     $this->get($page)->assertViewHas('props', fn (array $props) => $props['receiving']
         && $props['cpuPercent'] === 25.25 && $props['memoryPercent'] === 50.5);
 
+    $response = $this->getJson($snapshot)->assertOk()->assertExactJson([
+        'cpuPercent' => 25.25,
+        'memoryPercent' => 50.5,
+        'receivedAt' => $server->refresh()->metrics_received_at->toIso8601String(),
+        'receiving' => true,
+        'history' => [['timestamp' => now()->timestamp, 'cpuPercent' => 25.25, 'memoryPercent' => 50.5]],
+        'historyEnd' => now()->timestamp,
+    ]);
+    expect($response->headers->get('Cache-Control'))->toContain('no-store');
+
     $this->travel(2)->minutes();
     $this->get($page)->assertViewHas('props', fn (array $props) => ! $props['receiving'] && $props['receivedAt'] !== null);
+    $this->getJson($snapshot)->assertOk()->assertJsonPath('receiving', false);
 
     $rotated = $this->post($issue)->assertOk()->original->getData()['props']['newToken'];
     expect($rotated)->not->toBe($token);
@@ -52,6 +65,7 @@ it('issues and rotates a token and shows the most recent authenticated metrics',
     $this->withToken($rotated)->postJson($endpoint, ['cpu_percent' => 0, 'memory_percent' => 100])->assertNoContent();
     $this->get($page)->assertViewHas('props', fn (array $props) => $props['receiving']
         && $props['cpuPercent'] === 0.0 && $props['memoryPercent'] === 100.0);
+    $this->getJson($snapshot)->assertOk()->assertJsonPath('receiving', true)->assertJsonCount(2, 'history');
     expect($server->metrics()->orderBy('received_at')->pluck('cpu_percent')->all())->toBe([25.25, 0.0]);
 });
 

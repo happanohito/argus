@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Server;
 use App\Models\ServerMetric;
 use Closure;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
@@ -14,6 +15,11 @@ class MonitoringController extends Controller
     public function show(Server $server): Response
     {
         return $this->page($server);
+    }
+
+    public function snapshot(Server $server): JsonResponse
+    {
+        return response()->json($this->snapshotData($server))->header('Cache-Control', 'no-store');
     }
 
     public function issueToken(Server $server): Response
@@ -62,6 +68,23 @@ class MonitoringController extends Controller
 
     private function page(Server $server, ?string $token = null): Response
     {
+        return response()->view('app', [
+            'page' => 'monitoring',
+            'props' => [
+                'csrfToken' => csrf_token(),
+                'server' => $server->only(['id', 'name', 'host']),
+                ...$this->snapshotData($server),
+                'snapshotPath' => route('servers.monitoring.snapshot', $server, absolute: false),
+                'hasToken' => $server->monitoring_token_hash !== null,
+                'newToken' => $token,
+                'endpoint' => route('api.server-metrics.store', $server),
+                'endpointPath' => route('api.server-metrics.store', $server, absolute: false),
+            ],
+        ])->header('Cache-Control', 'no-store');
+    }
+
+    private function snapshotData(Server $server): array
+    {
         $receivedAt = $server->metrics_received_at;
         $now = now()->toImmutable();
         $history = $server->metrics()
@@ -75,22 +98,13 @@ class MonitoringController extends Controller
                 'memoryPercent' => $metric->memory_percent,
             ])->all();
 
-        return response()->view('app', [
-            'page' => 'monitoring',
-            'props' => [
-                'csrfToken' => csrf_token(),
-                'server' => $server->only(['id', 'name', 'host']),
-                'cpuPercent' => $server->cpu_percent,
-                'memoryPercent' => $server->memory_percent,
-                'receivedAt' => $receivedAt?->toIso8601String(),
-                'receiving' => $receivedAt !== null && $receivedAt->isAfter($now->subMinutes(2)),
-                'history' => $history,
-                'historyEnd' => $now->timestamp,
-                'hasToken' => $server->monitoring_token_hash !== null,
-                'newToken' => $token,
-                'endpoint' => route('api.server-metrics.store', $server),
-                'endpointPath' => route('api.server-metrics.store', $server, absolute: false),
-            ],
-        ])->header('Cache-Control', 'no-store');
+        return [
+            'cpuPercent' => $server->cpu_percent,
+            'memoryPercent' => $server->memory_percent,
+            'receivedAt' => $receivedAt?->toIso8601String(),
+            'receiving' => $receivedAt !== null && $receivedAt->isAfter($now->subMinutes(2)),
+            'history' => $history,
+            'historyEnd' => $now->timestamp,
+        ];
     }
 }

@@ -1,21 +1,80 @@
 <script setup lang="ts">
+import { onMounted, onUnmounted, ref } from 'vue';
 import AppHeader from './AppHeader.vue';
 import MonitoringChart from './MonitoringChart.vue';
 
-defineProps<{
-    csrfToken: string;
-    server: { id: number; name: string; host: string };
+type MonitoringSnapshot = {
     cpuPercent: number | null;
     memoryPercent: number | null;
     receivedAt: string | null;
     receiving: boolean;
     history: Array<{ timestamp: number; cpuPercent: number; memoryPercent: number }>;
     historyEnd: number;
+};
+
+const props = defineProps<MonitoringSnapshot & {
+    csrfToken: string;
+    server: { id: number; name: string; host: string };
+    snapshotPath: string;
     hasToken: boolean;
     newToken: string | null;
     endpoint: string;
     endpointPath: string;
 }>();
+
+const snapshot = ref<MonitoringSnapshot>({
+    cpuPercent: props.cpuPercent,
+    memoryPercent: props.memoryPercent,
+    receivedAt: props.receivedAt,
+    receiving: props.receiving,
+    history: props.history,
+    historyEnd: props.historyEnd,
+});
+const refreshProblem = ref<'connection' | 'session' | null>(null);
+let refreshTimer: number | undefined;
+let activeRequest: AbortController | undefined;
+
+async function refreshMetrics() {
+    if (document.hidden || activeRequest || refreshProblem.value === 'session') return;
+
+    const request = new AbortController();
+    activeRequest = request;
+    const timeout = window.setTimeout(() => request.abort(), 10_000);
+
+    try {
+        const response = await fetch(props.snapshotPath, {
+            headers: { Accept: 'application/json' },
+            signal: request.signal,
+        });
+
+        if (response.status === 401) {
+            refreshProblem.value = 'session';
+            window.clearInterval(refreshTimer);
+            return;
+        }
+
+        if (!response.ok) throw new Error('Unable to refresh monitoring metrics');
+
+        snapshot.value = await response.json();
+        refreshProblem.value = null;
+    } catch {
+        refreshProblem.value = 'connection';
+    } finally {
+        window.clearTimeout(timeout);
+        activeRequest = undefined;
+    }
+}
+
+onMounted(() => {
+    refreshTimer = window.setInterval(refreshMetrics, 30_000);
+    document.addEventListener('visibilitychange', refreshMetrics);
+});
+
+onUnmounted(() => {
+    window.clearInterval(refreshTimer);
+    document.removeEventListener('visibilitychange', refreshMetrics);
+    activeRequest?.abort();
+});
 
 const formatPercent = (value: number | null) => value === null ? '—' : `${value.toFixed(1)}%`;
 const formatDate = (value: string) => new Date(value).toLocaleString('ja-JP');
@@ -31,26 +90,31 @@ const formatDate = (value: string) => new Date(value).toLocaleString('ja-JP');
 
         <section class="panel" aria-labelledby="metrics-heading">
             <h2 id="metrics-heading">最新の測定値</h2>
-            <p :class="{ error: receivedAt && !receiving }">
-                {{ receivedAt ? (receiving ? '受信中' : '受信途絶') : '監視データはまだ届いていません。' }}
+            <p :class="{ error: snapshot.receivedAt && !snapshot.receiving }" role="status">
+                {{ snapshot.receivedAt ? (snapshot.receiving ? '受信中' : '受信途絶') : '監視データはまだ届いていません。' }}
             </p>
             <dl class="metrics">
-                <div><dt>CPU使用率</dt><dd>{{ formatPercent(cpuPercent) }}</dd></div>
-                <div><dt>メモリ使用率</dt><dd>{{ formatPercent(memoryPercent) }}</dd></div>
+                <div><dt>CPU使用率</dt><dd>{{ formatPercent(snapshot.cpuPercent) }}</dd></div>
+                <div><dt>メモリ使用率</dt><dd>{{ formatPercent(snapshot.memoryPercent) }}</dd></div>
                 <div>
                     <dt>最終受信</dt>
-                    <dd><time v-if="receivedAt" :datetime="receivedAt">{{ formatDate(receivedAt) }}</time><span v-else>—</span></dd>
+                    <dd><time v-if="snapshot.receivedAt" :datetime="snapshot.receivedAt">{{ formatDate(snapshot.receivedAt) }}</time><span v-else>—</span></dd>
                 </div>
             </dl>
-            <a :href="`/servers/${server.id}/monitoring`">最新の状態に更新</a>
+            <p v-if="refreshProblem === 'session'" class="error" role="status">
+                セッションの有効期限が切れました。<a href="/login">ログイン</a>してください。
+            </p>
+            <p v-else-if="refreshProblem === 'connection'" class="error" role="status">
+                最新の測定値を取得できません。自動で再試行します。
+            </p>
         </section>
 
         <section class="panel monitoring-history" aria-labelledby="history-heading">
             <h2 id="history-heading">直近1時間の使用率</h2>
-            <p v-if="history.length === 0" class="empty">この時間帯の測定値はありません。</p>
+            <p v-if="snapshot.history.length === 0" class="empty">この時間帯の測定値はありません。</p>
             <template v-else>
-                <MonitoringChart label="CPU使用率" metric="cpuPercent" color="#9ddbc2" :end="historyEnd" :points="history" />
-                <MonitoringChart label="メモリ使用率" metric="memoryPercent" color="#9cc8f0" :end="historyEnd" :points="history" />
+                <MonitoringChart label="CPU使用率" metric="cpuPercent" color="#9ddbc2" :end="snapshot.historyEnd" :points="snapshot.history" />
+                <MonitoringChart label="メモリ使用率" metric="memoryPercent" color="#9cc8f0" :end="snapshot.historyEnd" :points="snapshot.history" />
             </template>
         </section>
 
