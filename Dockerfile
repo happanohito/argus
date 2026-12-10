@@ -6,7 +6,7 @@ COPY resources ./resources
 COPY vite.config.ts tsconfig.json ./
 RUN npm run build
 
-FROM php:8.5-cli-bookworm AS php-base
+FROM php:8.5-fpm-bookworm AS php-base
 WORKDIR /app
 RUN apt-get update \
     && apt-get install -y --no-install-recommends libpq-dev unzip \
@@ -42,5 +42,15 @@ COPY storage ./storage
 COPY tests ./tests
 COPY --from=assets /app/public/build ./public/build
 RUN COMPOSER_ALLOW_SUPERUSER=1 composer dump-autoload --optimize
+RUN chown -R www-data:www-data storage bootstrap/cache
 
 CMD ["php", "artisan", "serve", "--host=0.0.0.0", "--port=8000"]
+
+FROM app AS production
+CMD ["php-fpm"]
+
+FROM nginx:stable-alpine AS web
+COPY --from=app /app/public /usr/share/nginx/html
+COPY deploy/nginx.conf /etc/nginx/conf.d/default.conf
+
+FROM app AS default

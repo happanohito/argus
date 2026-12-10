@@ -37,6 +37,29 @@ php artisan test
 
 Pestの認証テストはインメモリのSQLiteを使います。アプリ本体の開発用データはPostgreSQLに保存します。
 
+## Google Cloud VMで本番構成を起動する
+
+開発用Composeとは別に、PHP-FPM、Nginx、PostgreSQL、スケジューラーを起動できます。既存の `.env` とPostgreSQLボリュームを引き継ぐため、VM上の `.env` にある `APP_KEY`、`DB_DATABASE`、`DB_USERNAME`、`DB_PASSWORD` は保持してください。`APP_ENV=production`、`APP_DEBUG=false`、`APP_URL=https://happanohito.tokyo` に設定し、`ARGUS_TRUSTED_PROXIES=*` を追加します。
+
+リポジトリを更新した後、VM上で次を実行します。既存のPostgreSQLボリュームは同じComposeプロジェクト名で引き継ぎます。既存サービスを止めるタイミングで一時的に停止しますが、`down -v` は実行しないでください。
+
+```bash
+docker compose -f compose.prod.yaml build app web
+docker compose -f compose.prod.yaml up -d db
+docker compose -f compose.prod.yaml run --rm app php artisan migrate --force
+docker compose -f compose.prod.yaml up -d app web scheduler
+docker compose -f compose.prod.yaml exec -T app php artisan optimize
+```
+
+NginxはHTTPの80番ポートを公開し、PHP-FPMとPostgreSQLはComposeネットワーク内に留まります。TLSを設定するまではログイン情報をHTTPで送信しないでください。
+
+起動時に `argus-monitoring-https-1` がorphanとして表示されても、監視用トンネルのコンテナなので削除しないでください。初回管理者を作る場合は、VM上で次を実行します。既存の管理者がいる場合は作成せず、必要に応じて権限付与コマンドだけを実行します。
+
+```bash
+docker compose -f compose.prod.yaml exec app php artisan argus:user:create admin@example.com --name=Admin
+docker compose -f compose.prod.yaml exec app php artisan argus:user:grant-admin admin@example.com
+```
+
 ## Linux VMを監視する
 
 サーバー一覧で対象VMの「編集」を開き、「エージェント設定」を展開してトークンを発行します。表示されたトークンを、VM上のエージェント実行ユーザーだけが読み取れるファイル（権限 `0600`）に保存します。再発行した場合はVM上のファイルを更新し、エージェントを再起動してください。
