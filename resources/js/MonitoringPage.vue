@@ -40,6 +40,7 @@ async function refreshMetrics() {
     try {
         const response = await fetch(props.snapshotPath, {
             headers: { Accept: 'application/json' },
+            cache: 'no-store',
             signal: request.signal,
         });
 
@@ -62,13 +63,16 @@ async function refreshMetrics() {
 }
 
 onMounted(() => {
-    refreshTimer = window.setInterval(refreshMetrics, 30_000);
+    refreshTimer = window.setInterval(refreshMetrics, 5_000);
     document.addEventListener('visibilitychange', refreshMetrics);
+    window.addEventListener('online', refreshMetrics);
+    void refreshMetrics();
 });
 
 onUnmounted(() => {
     window.clearInterval(refreshTimer);
     document.removeEventListener('visibilitychange', refreshMetrics);
+    window.removeEventListener('online', refreshMetrics);
     activeRequest?.abort();
 });
 
@@ -110,10 +114,18 @@ const formatDate = (value: string) => new Date(value).toLocaleString('ja-JP');
 
         <section class="monitoring-history" aria-labelledby="history-heading">
             <h2 id="history-heading">直近1時間の使用率</h2>
-            <p v-if="snapshot.history.length === 0" class="panel empty">この時間帯の測定値はありません。</p>
+            <p v-if="snapshot.history.length === 0 && (!snapshot.receivedAt || snapshot.receiving)" class="panel empty">
+                この時間帯の測定値はありません。
+            </p>
             <template v-else>
-                <MonitoringChart class="panel" label="CPU使用率" metric="cpuPercent" color="#9ddbc2" :end="snapshot.historyEnd" :points="snapshot.history" />
-                <MonitoringChart class="panel" label="メモリ使用率" metric="memoryPercent" color="#9cc8f0" :end="snapshot.historyEnd" :points="snapshot.history" />
+                <MonitoringChart
+                    class="panel" label="CPU使用率" metric="cpuPercent" color="#9ddbc2"
+                    :end="snapshot.historyEnd" :last-received-at="snapshot.receivedAt" :points="snapshot.history"
+                />
+                <MonitoringChart
+                    class="panel" label="メモリ使用率" metric="memoryPercent" color="#9cc8f0"
+                    :end="snapshot.historyEnd" :last-received-at="snapshot.receivedAt" :points="snapshot.history"
+                />
             </template>
         </section>
     </main>

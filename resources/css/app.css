@@ -107,8 +107,22 @@ dd { overflow-wrap: anywhere; }
 .metrics dd { font-size: 1.25rem; }
 .monitoring-history { margin-top: 1.5rem; }
 .monitoring-history > h2 { margin-bottom: 0; }
-.monitoring-chart { --chart-inset-left: 43px; --chart-inset-right: 18px; margin: 0; }
-.monitoring-chart figcaption { margin-bottom: 0.5rem; font-weight: 650; }
+.monitoring-chart {
+    --chart-inset-left: 43px;
+    --chart-inset-right: 18px;
+    --chart-missing: rgb(247 198 122 / 18%);
+    margin: 0;
+}
+.monitoring-chart figcaption { display: flex; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.5rem; font-weight: 650; }
+.monitoring-chart-missing { display: inline-flex; align-items: center; gap: 0.375rem; color: var(--muted); font-size: 0.8rem; font-weight: 400; }
+.monitoring-chart-missing::before {
+    content: '';
+    inline-size: 0.8rem;
+    block-size: 0.8rem;
+    border: 1px solid #a28963;
+    border-radius: 0.15rem;
+    background: var(--chart-missing);
+}
 .monitoring-chart canvas { display: block; width: 100%; height: clamp(12rem, 27vw, 18rem); }
 .monitoring-chart-time {
     display: grid;

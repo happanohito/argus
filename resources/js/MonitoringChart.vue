@@ -6,19 +6,42 @@ const props = defineProps<{
     metric: 'cpuPercent' | 'memoryPercent';
     color: string;
     end: number;
+    lastReceivedAt: string | null;
     points: Array<{ timestamp: number; cpuPercent: number; memoryPercent: number }>;
 }>();
 
 const canvas = useTemplateRef<HTMLCanvasElement>('chart');
 const windowSeconds = 60 * 60;
+const sampleIntervalSeconds = 30;
 const gapSeconds = 45;
+const chartStart = computed(() => props.end - windowSeconds);
+const missingRanges = computed(() => {
+    const ranges: Array<{ start: number; end: number }> = [];
+    let previous: number | undefined;
+
+    for (const { timestamp } of props.points) {
+        if (previous !== undefined && timestamp - previous > gapSeconds) {
+            ranges.push({ start: previous + sampleIntervalSeconds, end: timestamp });
+        }
+        previous = timestamp;
+    }
+
+    if (previous === undefined && props.lastReceivedAt !== null) {
+        previous = Date.parse(props.lastReceivedAt) / 1000;
+    }
+    if (previous !== undefined && props.end - previous > gapSeconds) {
+        ranges.push({ start: Math.max(chartStart.value, previous + sampleIntervalSeconds), end: props.end });
+    }
+
+    return ranges;
+});
 const formatTime = new Intl.DateTimeFormat('ja-JP', {
     hour: '2-digit',
     minute: '2-digit',
     hourCycle: 'h23',
 });
 const timeLabels = computed(() => [
-    props.end - windowSeconds,
+    chartStart.value,
     props.end - windowSeconds / 2,
     props.end,
 ].map((timestamp) => {
@@ -44,9 +67,16 @@ function draw() {
     const right = width - Number.parseFloat(colors.getPropertyValue('--chart-inset-right'));
     const top = 10;
     const bottom = height - 10;
-    const start = props.end - windowSeconds;
+    const start = chartStart.value;
     const x = (timestamp: number) => left + (timestamp - start) / windowSeconds * (right - left);
     const y = (value: number) => bottom - value / 100 * (bottom - top);
+
+    context.fillStyle = colors.getPropertyValue('--chart-missing').trim();
+    for (const range of missingRanges.value) {
+        const leftEdge = x(range.start);
+        context.fillRect(leftEdge, top, x(range.end) - leftEdge, bottom - top);
+    }
+
     context.strokeStyle = colors.getPropertyValue('--border').trim();
     context.fillStyle = colors.getPropertyValue('--muted').trim();
     context.font = `11px ${colors.fontFamily}`;
@@ -105,13 +135,19 @@ onMounted(() => {
     }
 });
 onUnmounted(() => resizeObserver?.disconnect());
-watch(() => [props.points, props.end, props.metric, props.color], draw);
+watch(() => [props.points, props.end, props.lastReceivedAt, props.metric, props.color], draw);
 </script>
 
 <template>
     <figure class="monitoring-chart">
-        <figcaption>{{ label }}</figcaption>
-        <canvas ref="chart" role="img" :aria-label="`直近1時間の${label}、${points.length}件の測定値`" />
+        <figcaption>
+            <span>{{ label }}</span>
+            <span v-if="missingRanges.length" class="monitoring-chart-missing">未受信</span>
+        </figcaption>
+        <canvas
+            ref="chart" role="img"
+            :aria-label="`直近1時間の${label}、${points.length}件の測定値、${missingRanges.length}件の未受信区間`"
+        />
         <div class="monitoring-chart-time">
             <time v-for="tick in timeLabels" :key="tick.dateTime" :datetime="tick.dateTime">{{ tick.displayTime }}</time>
         </div>
