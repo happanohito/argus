@@ -12,12 +12,13 @@ use Illuminate\Support\Facades\DB;
 
 class MonitoringController extends Controller
 {
-    public function show(Server $server): Response
+    public function show(Request $request, Server $server): Response
     {
         return response()->view('app', [
             'page' => 'monitoring',
             'props' => [
                 'csrfToken' => csrf_token(),
+                'canAdminister' => $request->user()->can('administer'),
                 'server' => $server->only(['id', 'name', 'host']),
                 ...$this->snapshotData($server),
                 'snapshotPath' => route('servers.monitoring.snapshot', $server, absolute: false),

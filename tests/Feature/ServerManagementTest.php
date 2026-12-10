@@ -20,7 +20,7 @@ it('requires login for listing, registering, and editing servers', function () {
 });
 
 it('registers a server, lists it, and updates it through the edit form', function () {
-    $this->actingAs(User::factory()->create());
+    $this->actingAs(User::factory()->admin()->create());
     $details = ['name' => 'Compute Engine VM', 'host' => '192.0.2.10', 'notes' => 'Google Cloud・監視デモ用'];
 
     $this->post(route('servers.store'), $details)->assertRedirect(route('servers.index'));
@@ -44,7 +44,7 @@ it('registers a server, lists it, and updates it through the edit form', functio
 });
 
 it('accepts an IPv6 address without specifying notes', function () {
-    $this->actingAs(User::factory()->create());
+    $this->actingAs(User::factory()->admin()->create());
 
     $this->post(route('servers.store'), ['name' => 'IPv6 VM', 'host' => '2001:db8::10'])
         ->assertRedirect(route('servers.index'));
@@ -67,7 +67,7 @@ it('keeps existing provider values and empty fields when migrating to notes', fu
 });
 
 it('rejects invalid hosts without changing the stored server', function () {
-    $this->actingAs(User::factory()->create());
+    $this->actingAs(User::factory()->admin()->create());
     $server = Server::create(['name' => 'Existing server', 'host' => 'server.internal']);
 
     $this->from(route('servers.index'))

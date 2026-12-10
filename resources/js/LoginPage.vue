@@ -1,5 +1,5 @@
 <script setup lang="ts">
-defineProps<{ csrfToken: string; email: string; error: string }>();
+defineProps<{ csrfToken: string; email: string; error: string; status: string }>();
 </script>
 
 <template>
@@ -7,6 +7,7 @@ defineProps<{ csrfToken: string; email: string; error: string }>();
         <section class="panel" aria-labelledby="heading">
             <p class="brand">argus</p>
             <h1 id="heading">ログイン</h1>
+            <p v-if="status" class="status" role="status">{{ status }}</p>
 
             <form action="/login" method="post">
                 <input type="hidden" name="_token" :value="csrfToken">
@@ -25,6 +26,7 @@ defineProps<{ csrfToken: string; email: string; error: string }>();
 
                 <button type="submit">ログイン</button>
             </form>
+            <a class="login-action" href="/forgot-password">パスワードを忘れた場合</a>
         </section>
     </main>
 </template>

@@ -45,10 +45,11 @@ it('creates a user with a hashed password from the console', function () {
         ->assertSuccessful();
 
     $user = User::where('email', 'developer@example.test')->firstOrFail();
-    expect(Hash::check('development password', $user->password))->toBeTrue();
+    expect(Hash::check('development password', $user->password))->toBeTrue()
+        ->and($user->is_admin)->toBeFalse();
 });
 
-it('seeds the local login without duplicating it or resetting its password', function () {
+it('seeds the local administrator without duplicating it or resetting its password', function () {
     $this->app->instance('env', 'local');
 
     $this->seed();
@@ -62,18 +63,24 @@ it('seeds the local login without duplicating it or resetting its password', fun
 
     $user = User::where('email', 'developer@example.test')->firstOrFail();
     $this->assertAuthenticatedAs($user);
-    $user->update(['password' => 'replaced development password']);
+    expect($user->is_admin)->toBeTrue();
+    $user->forceFill(['password' => 'replaced development password', 'is_admin' => false])->save();
 
     $this->seed();
 
     $this->assertDatabaseCount('users', 1);
-    expect(Hash::check('replaced development password', $user->refresh()->password))->toBeTrue();
+    expect(Hash::check('replaced development password', $user->refresh()->password))->toBeTrue()
+        ->and($user->is_admin)->toBeTrue();
 });
 
 it('does not seed the local login outside the local environment', function () {
     $this->seed();
 
     $this->assertDatabaseCount('users', 0);
+
+    $user = User::factory()->create(['email' => 'developer@example.test']);
+    $this->seed();
+    expect($user->refresh()->is_admin)->toBeFalse();
 });
 
 it('validates a non-scalar email without failing the login page', function () {

@@ -55,6 +55,7 @@ class ServerController extends Controller
             'page' => 'servers',
             'props' => [
                 'csrfToken' => csrf_token(),
+                'canAdminister' => $request->user()->can('administer'),
                 'servers' => Server::query()->orderBy('name')->orderBy('id')->get(['id', 'name', 'host', 'notes']),
                 'editing' => $server !== null,
                 'formAction' => $server ? route('servers.update', $server, absolute: false) : route('servers.store', absolute: false),

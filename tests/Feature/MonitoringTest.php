@@ -19,7 +19,7 @@ it('requires a login to view monitoring, fetch measurements, and issue a token',
 it('issues and rotates a token and shows the most recent authenticated metrics', function () {
     $this->freezeTime();
     $server = Server::create(['name' => 'VM', 'host' => 'vm.internal']);
-    $this->actingAs(User::factory()->create());
+    $this->actingAs(User::factory()->admin()->create());
 
     $page = route('servers.monitoring.show', $server);
     $snapshot = route('servers.monitoring.snapshot', $server);

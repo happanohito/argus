@@ -21,6 +21,7 @@ class SessionController extends Controller
                 'csrfToken' => csrf_token(),
                 'email' => is_string($email) ? $email : '',
                 'error' => session('errors')?->first() ?? '',
+                'status' => $request->session()->get('status', ''),
             ],
         ]);
     }

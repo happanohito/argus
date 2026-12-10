@@ -13,9 +13,11 @@ class DatabaseSeeder extends Seeder
             return;
         }
 
-        User::firstOrCreate(
+        $developer = User::firstOrCreate(
             ['email' => 'developer@example.test'],
             ['name' => 'Developer', 'password' => 'argus-local-dev'],
         );
+
+        $developer->forceFill(['is_admin' => true])->save();
     }
 }

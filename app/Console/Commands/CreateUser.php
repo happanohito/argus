@@ -2,7 +2,7 @@
 
 namespace App\Console\Commands;
 
-use App\Models\User;
+use App\Actions\CreateAccount;
 use Illuminate\Console\Command;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Validator;
@@ -25,11 +25,7 @@ class CreateUser extends Command
             'email' => Str::lower(trim($this->argument('email'))),
             'password' => $password,
             'password_confirmation' => $confirmation,
-        ], [
-            'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
-            'password' => ['required', 'string', 'min:12', 'confirmed', 'regex:/\A[^\x00]{1,72}\z/'],
-        ], [
+        ], CreateAccount::rules(), [
             'password.regex' => 'The password must be 72 bytes or fewer and cannot contain a null byte.',
         ]);
 
@@ -40,7 +36,7 @@ class CreateUser extends Command
         }
 
         try {
-            User::create($validator->validated());
+            CreateAccount::create($validator->validated());
         } catch (UniqueConstraintViolationException) {
             $this->error('A user with this email already exists.');
 

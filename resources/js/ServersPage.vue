@@ -6,6 +6,7 @@ type Server = ServerFields & { id: number };
 
 defineProps<{
     csrfToken: string;
+    canAdminister: boolean;
     servers: Server[];
     editing: boolean;
     formAction: string;
@@ -55,7 +56,7 @@ const fields = [
                             <td>{{ server.notes || '—' }}</td>
                             <td class="server-actions">
                                 <a :href="`/servers/${server.id}/monitoring`" :aria-label="`${server.name}の監視`">監視</a>
-                                <a :href="`/servers/${server.id}/edit#server-form`" :aria-label="`${server.name}を編集`">編集</a>
+                                <a v-if="canAdminister" :href="`/servers/${server.id}/edit#server-form`" :aria-label="`${server.name}を編集`">編集</a>
                             </td>
                         </tr>
                     </tbody>
@@ -63,7 +64,7 @@ const fields = [
             </div>
         </section>
 
-        <section id="server-form" class="panel server-form" aria-labelledby="server-form-heading">
+        <section v-if="canAdminister" id="server-form" class="panel server-form" aria-labelledby="server-form-heading">
             <h2 id="server-form-heading">{{ editing ? 'サーバーを編集' : 'サーバーを登録' }}</h2>
             <form :action="formAction" method="post">
                 <input type="hidden" name="_token" :value="csrfToken">
