@@ -48,13 +48,15 @@ ARGUS_TEST_POSTGRES_URL='postgresql://USER:PASSWORD@127.0.0.1:5432/argus_test' \
 
 開発用Composeとは別に、PHP-FPM、Nginx、PostgreSQL、スケジューラーを起動できます。VM上の `.env` に既存の `DB_DATABASE` と `DB_USERNAME` を保持し、`APP_ENV=production`、`APP_DEBUG=false`、`APP_URL=https://happanohito.tokyo` を設定します。この構成ではVM上のNginxが直接HTTPSを受けるため、以前の手順で `ARGUS_TRUSTED_PROXIES=*` を設定していた場合は、その行を `.env` から削除して `app` と `scheduler` を再作成します。
 
-`APP_KEY` と `DB_PASSWORD` は、VMのサービスアカウントを使って Secret Manager の `argus-prod-app-key` と `argus-prod-db-password` から取得します。VMには `curl`、`python3`、`gcloud`、Docker Compose が必要です。シークレットが別のプロジェクトにある場合は `ARGUS_GCP_PROJECT_ID` を指定します。デフォルトではそれぞれバージョン `1` を使い、切り替える場合は `ARGUS_APP_KEY_VERSION` と `ARGUS_DB_PASSWORD_VERSION` で指定します。
+`APP_KEY` と `DB_PASSWORD` は、VMのサービスアカウントを使って Secret Manager の `argus-prod-app-key` と `argus-prod-db-password` から取得します。VMには `curl`、`python3`、`gcloud`、`flock`、Docker Compose が必要です。シークレットが別のプロジェクトにある場合は `ARGUS_GCP_PROJECT_ID` を指定します。デフォルトではそれぞれバージョン `1` を使い、切り替える場合は `ARGUS_APP_KEY_VERSION` と `ARGUS_DB_PASSWORD_VERSION` で指定します。
 
 リポジトリを更新した後、VM上で次を実行します。既存のPostgreSQLボリュームは同じComposeプロジェクト名で引き継ぎます。既存サービスを止めるタイミングで一時的に停止しますが、`down -v` は実行しないでください。
 
 ```bash
 ./scripts/deploy-prod.sh
 ```
+
+スクリプトはVM内のロックを取得してから実行します。別の実行が進行中なら終了するため、同じVMでは同じデプロイ用ユーザーで実行してください。引数なしの実行では、コンテナ更新後にVM自身のNginxを経由して `/up` のHTTP 200を確認します。一時的な接続エラーなどでは最大5回再試行し、HTTPSへ転送された場合は証明書も検証します。確認できなければエラーで終了します。SSHが切れた場合や確認に失敗した場合は、`docker ps -a --filter label=com.docker.compose.project=argus` で状態を、`docker logs <コンテナ名>` でエラーを確認し、原因を解消してから再実行します。
 
 NginxはHTTPの80番ポートを公開し、PHP-FPMとPostgreSQLはComposeネットワーク内に留まります。TLSを設定するまではログイン情報をHTTPで送信しないでください。
 
@@ -117,7 +119,7 @@ curl -I --max-time 10 https://happanohito.tokyo/up
 
 ## Linux VMを監視する
 
-サーバー一覧で対象VMの「編集」を開き、「エージェント設定」を展開してトークンを発行します。表示されたトークンを、VM上のエージェント実行ユーザーだけが読み取れるファイル（権限 `0600`）に保存します。再発行した場合はVM上のファイルを更新し、エージェントを再起動してください。
+サーバー一覧で対象VMの「編集」を開き、「エージェント設定」を展開してトークンを発行します。発行後の編集画面に一度だけ表示されるトークンを、VM上のエージェント実行ユーザーだけが読み取れるファイル（権限 `0600`）に保存します。再発行すると以前のトークンはすぐに無効になります。VM上のファイルを更新し、エージェントを再起動してください。
 
 Go 1.22以降の環境で、リポジトリの `agent/` から `go build -o argus-agent .` を実行します。VMと異なる環境でビルドするときは、`GOOS=linux` とVMのCPUに合う `GOARCH` を指定します。生成したバイナリをVMに置き、エージェント設定に表示された送信先を指定して起動します。
 
@@ -127,9 +129,9 @@ Go 1.22以降の環境で、リポジトリの `agent/` から `go build -o argu
 
 送信先にはVMから到達できるargusのHTTPS URLを指定します。開発環境の `localhost` はVMからの送信先にできません。リバースプロキシでTLSを終端する構成では、Laravelプロセスの `ARGUS_TRUSTED_PROXIES` 環境変数に信頼するプロキシのIPアドレスまたはCIDRをカンマ区切りで指定します。
 
-エージェントは30秒ごとにCPU・メモリ使用率を送信します。監視画面は表示した直後と、その後5秒ごとに、最新値と直近1時間のグラフを自動更新します。最終受信から2分以上経つと、次の更新で受信途絶と表示されます。
+エージェントは30秒ごとにCPU・メモリ使用率を送信します。監視画面は表示した直後と、その後5秒ごとに、最新値と直近1時間のグラフを自動更新します。最終受信から2分以上経つと、次の更新で受信途絶と表示されます。更新に失敗した場合は、取得できなかったことを表示し、前回の測定値と履歴を残します。各グラフの「測定値と未受信区間」から時刻ごとの数値を確認できます。
 
-`MAIL_MAILER=smtp` を設定すると、受信途絶が5分以上、CPUが95%以上で5分間、またはメモリが90%以上で5分間続いたときに、各管理者へメールを送ります。種別ごとに同じ障害の通知は各宛先1回で、復旧後は次の障害を通知します。本番デプロイでは判定用のスケジューラーと送信用の `monitoring-worker` が起動します。配信失敗が続いた場合は `./scripts/deploy-prod.sh exec -T monitoring-worker php artisan queue:failed` で確認できます。
+`MAIL_MAILER=smtp` を設定すると、受信途絶が5分以上、CPUが95%以上で5分間、またはメモリが90%以上で5分間続いたときに、各管理者へメールを送ります。種別ごとに送信済みを記録して重複を抑え、復旧後は次の障害を通知します。SMTPがメールを受理してから送信済みを記録するまでの間にワーカーが終了すると、再試行で同じメールが届くことがあります。本番デプロイでは判定用のスケジューラーと送信用の `monitoring-worker` が起動します。配信失敗が続いた場合は `./scripts/deploy-prod.sh exec -T monitoring-worker php artisan queue:failed` で確認できます。
 
 履歴を24時間で削除するには、Laravelのスケジューラを常時動かします。Compose環境では起動済みのアプリに対して `docker compose exec app php artisan schedule:work` を別プロセスとして実行できます。スケジューラは毎分、期限切れの履歴を削除します。
 

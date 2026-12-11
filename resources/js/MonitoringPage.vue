@@ -103,9 +103,18 @@ const formatDate = (value: string) => new Date(value).toLocaleString('ja-JP');
 
         <section class="panel" aria-labelledby="metrics-heading">
             <h2 id="metrics-heading">最新の測定値</h2>
-            <p :class="{ error: snapshot.receivedAt && !snapshot.receiving }" role="status">
-                {{ snapshot.receivedAt ? (snapshot.receiving ? '受信中' : '受信途絶') : '監視データはまだ届いていません。' }}
-            </p>
+            <div role="status">
+                <p v-if="refreshProblem === 'session'" class="error">
+                    セッションの有効期限が切れました。<a href="/login">ログイン</a>してください。
+                </p>
+                <p v-else-if="refreshProblem === 'connection'" class="error">
+                    最新の受信状況を確認できません。自動で再試行します。
+                </p>
+                <p v-else :class="{ error: snapshot.receivedAt && !snapshot.receiving }">
+                    {{ snapshot.receivedAt ? (snapshot.receiving ? '受信中' : '受信途絶') : '監視データはまだ届いていません。' }}
+                </p>
+            </div>
+            <p v-if="refreshProblem" class="empty">最後に取得できた測定値と履歴を表示しています。</p>
             <dl class="metrics">
                 <div><dt>CPU使用率</dt><dd>{{ formatPercent(snapshot.cpuPercent) }}</dd></div>
                 <div><dt>メモリ使用率</dt><dd>{{ formatPercent(snapshot.memoryPercent) }}</dd></div>
@@ -114,12 +123,6 @@ const formatDate = (value: string) => new Date(value).toLocaleString('ja-JP');
                     <dd><time v-if="snapshot.receivedAt" :datetime="snapshot.receivedAt">{{ formatDate(snapshot.receivedAt) }}</time><span v-else>—</span></dd>
                 </div>
             </dl>
-            <p v-if="refreshProblem === 'session'" class="error" role="status">
-                セッションの有効期限が切れました。<a href="/login">ログイン</a>してください。
-            </p>
-            <p v-else-if="refreshProblem === 'connection'" class="error" role="status">
-                最新の測定値を取得できません。自動で再試行します。
-            </p>
         </section>
 
         <section class="monitoring-history" aria-labelledby="history-heading">

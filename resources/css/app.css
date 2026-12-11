@@ -6,6 +6,7 @@
     line-height: 1.5;
     --panel: #19222e;
     --border: #42536b;
+    --control-border: #687e9b;
     --accent: #9ddbc2;
     --muted: #b7c4d5;
 }
@@ -47,7 +48,7 @@ input:not([type='hidden']), select {
     width: 100%;
     padding: 0.7rem 0.8rem;
     margin-bottom: 0.5rem;
-    border: 1px solid var(--border);
+    border: 1px solid var(--control-border);
     border-radius: 0.4rem;
     background: #10151d;
     color: inherit;
@@ -67,7 +68,7 @@ button, .server-create-action {
 
 button:hover, .server-create-action:hover { filter: brightness(1.1); }
 .server-create-action { text-decoration: none; }
-button.secondary { color: inherit; background: var(--panel); border-color: var(--border); }
+button.secondary { color: inherit; background: var(--panel); border-color: var(--control-border); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .error { margin: 0 0 0.5rem; color: #ffb9b1; }
 .topbar { border-bottom: 1px solid var(--border); }
@@ -118,6 +119,7 @@ dd { overflow-wrap: anywhere; }
 .monitoring-navigation { display: flex; justify-content: space-between; gap: 1rem; }
 .monitoring a { color: var(--accent); }
 .monitoring h1 { margin: 0.75rem 0 0.25rem; }
+.monitoring h1, .monitoring .empty { overflow-wrap: anywhere; }
 .monitoring .panel { margin-top: 1.25rem; }
 .monitoring .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: 1rem; margin-bottom: 1rem; }
 .metrics div + div { margin: 0; }
@@ -152,3 +154,9 @@ dd { overflow-wrap: anywhere; }
 }
 .monitoring-chart-time > :first-child { text-align: left; }
 .monitoring-chart-time > :last-child { text-align: right; }
+.monitoring-chart-data { margin-top: 1rem; }
+.monitoring-chart-data summary { cursor: pointer; }
+.monitoring-chart-data table { width: 100%; margin-top: 0.5rem; border-collapse: collapse; text-align: left; }
+.monitoring-chart-data caption { text-align: left; }
+.monitoring-chart-data :is(th, td) { padding: 0.35rem 0.5rem; border-bottom: 1px solid var(--border); }
+.monitoring-chart-data :is(th, td):last-child { text-align: right; }

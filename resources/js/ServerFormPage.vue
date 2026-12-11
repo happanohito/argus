@@ -58,10 +58,10 @@ const fields = [
                 <p v-if="agentSettings.endpoint">送信先 <code>{{ agentSettings.endpoint }}</code></p>
                 <p v-else>HTTPS で開くと送信先を確認できます。</p>
                 <template v-if="agentSettings.newToken">
-                    <p>このトークンをエージェントの設定に保存してください。この画面でのみ表示されます。</p>
+                    <p>このトークンは一度だけ表示されます。エージェントの設定に保存してください。</p>
                     <code>{{ agentSettings.newToken }}</code>
                 </template>
-                <form v-else :action="`${agentSettings.tokenAction}#agent-settings`" method="post">
+                <form v-else :action="agentSettings.tokenAction" method="post">
                     <input type="hidden" name="_token" :value="csrfToken">
                     <p v-if="agentSettings.hasToken">再発行すると、現在のトークンはすぐに無効になります。</p>
                     <div>

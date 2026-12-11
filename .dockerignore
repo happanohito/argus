@@ -8,6 +8,8 @@ node_modules
 vendor
 public/build
 public/hot
-storage/logs/*.log
-storage/app/private/argus-monitoring.crt
-storage/app/private/argus-agent-linux-*
+public/storage
+bootstrap/cache/*
+!bootstrap/cache/.gitignore
+database/*.sqlite*
+storage

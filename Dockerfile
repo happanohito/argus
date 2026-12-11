@@ -38,11 +38,13 @@ COPY phpunit.xml ./
 COPY public ./public
 COPY resources ./resources
 COPY routes ./routes
-COPY storage ./storage
 COPY tests ./tests
 COPY --from=assets /app/public/build ./public/build
-RUN COMPOSER_ALLOW_SUPERUSER=1 composer dump-autoload --optimize
-RUN chown -R www-data:www-data storage bootstrap/cache
+RUN mkdir -p storage/app/private storage/app/public \
+        storage/framework/cache/data storage/framework/cache/locks \
+        storage/framework/sessions storage/framework/testing storage/framework/views storage/logs \
+    && COMPOSER_ALLOW_SUPERUSER=1 composer dump-autoload --optimize \
+    && chown -R www-data:www-data storage bootstrap/cache
 
 CMD ["php", "artisan", "serve", "--host=0.0.0.0", "--port=8000"]
 

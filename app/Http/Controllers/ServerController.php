@@ -8,6 +8,7 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Crypt;
 
 class ServerController extends Controller
 {
@@ -32,9 +33,15 @@ class ServerController extends Controller
         return $this->form($request);
     }
 
-    public function edit(Request $request, Server $server): View
+    public function edit(Request $request, Server $server): Response
     {
-        return $this->form($request, $server);
+        $encryptedToken = $request->session()->pull("monitoring-token.{$server->id}");
+        $token = is_string($encryptedToken) ? Crypt::decryptString($encryptedToken) : null;
+        if ($token !== null && hash('sha256', $token) !== $server->monitoring_token_hash) {
+            $token = null;
+        }
+
+        return response($this->form($request, $server, $token))->header('Cache-Control', 'no-store');
     }
 
     public function store(SaveServerRequest $request): RedirectResponse
@@ -51,12 +58,15 @@ class ServerController extends Controller
         return to_route('servers.index')->with('status', 'サーバー情報を更新しました。');
     }
 
-    public function issueMonitoringToken(Request $request, Server $server): Response
+    public function issueMonitoringToken(Server $server): RedirectResponse
     {
         $token = bin2hex(random_bytes(32));
+        $encryptedToken = Crypt::encryptString($token);
         $server->forceFill(['monitoring_token_hash' => hash('sha256', $token)])->save();
 
-        return response($this->form($request, $server, $token))->header('Cache-Control', 'no-store');
+        return to_route('servers.edit', $server, 303, ['Cache-Control' => 'no-store'])
+            ->withFragment('agent-settings')
+            ->with("monitoring-token.{$server->id}", $encryptedToken);
     }
 
     private function form(Request $request, ?Server $server = null, ?string $token = null): View

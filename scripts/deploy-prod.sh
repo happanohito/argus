@@ -4,6 +4,12 @@ set -euo pipefail
 project_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$project_dir"
 
+exec 9>>/run/lock/argus-production-deploy.lock
+if ! flock -n 9; then
+  printf '%s\n' 'Could not acquire the argus production lock. Check for an active deployment before retrying.' >&2
+  exit 1
+fi
+
 metadata_url='http://metadata.google.internal/computeMetadata/v1'
 project_id="${ARGUS_GCP_PROJECT_ID:-}"
 if [[ -z "$project_id" ]]; then
@@ -41,3 +47,13 @@ fi
 "${compose[@]}" up -d --no-build --wait app web scheduler monitoring-worker
 "${compose[@]}" exec -T web nginx -s reload
 "${compose[@]}" exec -T app php artisan optimize
+
+web_host='happanohito.tokyo'
+if ! status="$(curl --fail --silent --show-error --location --max-redirs 1 \
+  --proto-redir '=https' --noproxy '*' \
+  --resolve "$web_host:80:127.0.0.1" --resolve "$web_host:443:127.0.0.1" \
+  --retry 5 --retry-delay 2 --retry-connrefused --max-time 5 \
+  --output /dev/null --write-out '%{http_code}' "http://$web_host/up")" || [[ "$status" != 200 ]]; then
+  printf 'argus HTTP health check failed (status: %s).\n' "${status:-unavailable}" >&2
+  exit 1
+fi

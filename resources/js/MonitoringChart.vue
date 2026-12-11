@@ -40,6 +40,14 @@ const formatTime = new Intl.DateTimeFormat('ja-JP', {
     minute: '2-digit',
     hourCycle: 'h23',
 });
+const formatSampleTime = new Intl.DateTimeFormat('ja-JP', {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+});
+const formatPercent = new Intl.NumberFormat('ja-JP', { maximumFractionDigits: 2 });
+const isoTime = (timestamp: number) => new Date(timestamp * 1000).toISOString();
 const timeLabels = computed(() => [
     chartStart.value,
     props.end - windowSeconds / 2,
@@ -151,5 +159,31 @@ watch(() => [props.points, props.end, props.lastReceivedAt, props.metric, props.
         <div class="monitoring-chart-time">
             <time v-for="tick in timeLabels" :key="tick.dateTime" :datetime="tick.dateTime">{{ tick.displayTime }}</time>
         </div>
+        <details class="monitoring-chart-data">
+            <summary>測定値と未受信区間</summary>
+            <table v-if="points.length">
+                <caption>{{ label }}の測定値</caption>
+                <thead>
+                    <tr><th scope="col">受信時刻</th><th scope="col">使用率</th></tr>
+                </thead>
+                <tbody>
+                    <tr v-for="(point, index) in points" :key="index">
+                        <td><time :datetime="isoTime(point.timestamp)">{{ formatSampleTime.format(point.timestamp * 1000) }}</time></td>
+                        <td>{{ formatPercent.format(point[metric]) }}%</td>
+                    </tr>
+                </tbody>
+            </table>
+            <p v-else>この時間帯の測定値はありません。</p>
+            <template v-if="missingRanges.length">
+                <p>未受信区間</p>
+                <ul>
+                    <li v-for="range in missingRanges" :key="range.start">
+                        <time :datetime="isoTime(range.start)">{{ formatSampleTime.format(range.start * 1000) }}</time>
+                        〜
+                        <time :datetime="isoTime(range.end)">{{ formatSampleTime.format(range.end * 1000) }}</time>
+                    </li>
+                </ul>
+            </template>
+        </details>
     </figure>
 </template>

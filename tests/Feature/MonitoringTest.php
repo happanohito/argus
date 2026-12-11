@@ -40,14 +40,19 @@ it('issues and rotates a token and shows the most recent authenticated metrics',
     $this->get('https://localhost'.route('servers.edit', $server, absolute: false))->assertOk()
         ->assertViewHas('props', fn (array $props) => $props['agentSettings']['endpoint'] === $endpoint);
 
-    $issued = $this->post($issue)->assertOk()->assertViewHas('page', 'server-form');
+    $issuedLocation = $edit.'#agent-settings';
+    $redirect = $this->post($issue)->assertStatus(303)->assertRedirect($issuedLocation);
+    expect($redirect->headers->get('Cache-Control'))->toContain('no-store');
+    $issued = $this->get($edit)->assertOk()->assertViewHas('page', 'server-form');
     $token = $issued->original->getData()['props']['agentSettings']['newToken'];
+    $redirect->assertDontSee($token);
     expect($issued->headers->get('Cache-Control'))->toContain('no-store');
     expect($server->refresh()->monitoring_token_hash)->toBe(hash('sha256', $token));
     expect($server->toArray())->not->toHaveKey('monitoring_token_hash');
     $this->get($page)->assertDontSee($token);
     $this->get($edit)->assertDontSee($token)->assertViewHas('props', fn (array $props) => $props['agentSettings']['newToken'] === null
         && $props['agentSettings']['hasToken']);
+    expect($server->refresh()->monitoring_token_hash)->toBe(hash('sha256', $token));
 
     $this->postJson($endpoint, $sample)->assertUnauthorized();
     $this->withToken($token)->postJson(str_replace('https://', 'http://', $endpoint), $sample)->assertForbidden();
@@ -72,7 +77,8 @@ it('issues and rotates a token and shows the most recent authenticated metrics',
     $this->get($page)->assertViewHas('props', fn (array $props) => ! $props['receiving'] && $props['receivedAt'] !== null);
     $this->getJson($snapshot)->assertOk()->assertJsonPath('receiving', false);
 
-    $rotated = $this->post($issue)->assertOk()->original->getData()['props']['agentSettings']['newToken'];
+    $this->post($issue)->assertStatus(303)->assertRedirect($issuedLocation);
+    $rotated = $this->get($edit)->assertOk()->original->getData()['props']['agentSettings']['newToken'];
     expect($rotated)->not->toBe($token);
     $this->withToken($token)->postJson($endpoint, $sample)->assertUnauthorized();
     $this->withToken($rotated)->postJson($endpoint, ['cpu_percent' => 0, 'memory_percent' => 100])->assertNoContent();
