@@ -38,6 +38,6 @@ fi
 "${compose[@]}" build app web
 "${compose[@]}" up -d --wait db
 "${compose[@]}" run --rm -T app php artisan migrate --force
-"${compose[@]}" up -d --no-build --wait app web scheduler
+"${compose[@]}" up -d --no-build --wait app web scheduler monitoring-worker
 "${compose[@]}" exec -T web nginx -s reload
 "${compose[@]}" exec -T app php artisan optimize

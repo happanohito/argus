@@ -122,6 +122,8 @@ Go 1.22以降の環境で、リポジトリの `agent/` から `go build -o argu
 
 エージェントは30秒ごとにCPU・メモリ使用率を送信します。監視画面は表示した直後と、その後5秒ごとに、最新値と直近1時間のグラフを自動更新します。最終受信から2分以上経つと、次の更新で受信途絶と表示されます。
 
+`MAIL_MAILER=smtp` を設定すると、受信途絶が5分以上、CPUが95%以上で5分間、またはメモリが90%以上で5分間続いたときに、各管理者へメールを送ります。種別ごとに同じ障害の通知は各宛先1回で、復旧後は次の障害を通知します。本番デプロイでは判定用のスケジューラーと送信用の `monitoring-worker` が起動します。配信失敗が続いた場合は `./scripts/deploy-prod.sh exec -T monitoring-worker php artisan queue:failed` で確認できます。
+
 履歴を24時間で削除するには、Laravelのスケジューラを常時動かします。Compose環境では起動済みのアプリに対して `docker compose exec app php artisan schedule:work` を別プロセスとして実行できます。スケジューラは毎分、期限切れの履歴を削除します。
 
 ### WSLの開発環境とCompute Engine VMをSSHでつなぐ

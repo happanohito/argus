@@ -44,6 +44,14 @@ return [
             'after_commit' => false,
         ],
 
+        'monitoring' => [
+            'driver' => 'database',
+            'table' => 'jobs',
+            'queue' => 'monitoring-alerts',
+            'retry_after' => 90,
+            'after_commit' => false,
+        ],
+
         'beanstalkd' => [
             'driver' => 'beanstalkd',
             'host' => env('BEANSTALKD_QUEUE_HOST', 'localhost'),

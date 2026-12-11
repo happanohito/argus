@@ -11,6 +11,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 #[Hidden(['monitoring_token_hash'])]
 class Server extends Model
 {
+    public function monitoringAlerts(): HasMany
+    {
+        return $this->hasMany(MonitoringAlert::class);
+    }
+
     public function metrics(): HasMany
     {
         return $this->hasMany(ServerMetric::class);
