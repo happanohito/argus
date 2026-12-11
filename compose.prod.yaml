@@ -8,6 +8,9 @@ services:
     image: argus-app:production
     env_file:
       - .env
+    environment:
+      APP_KEY: "${APP_KEY:?APP_KEY is required}"
+      DB_PASSWORD: "${DB_PASSWORD:?DB_PASSWORD is required}"
     expose:
       - "9000"
     volumes:
@@ -42,6 +45,9 @@ services:
     image: argus-app:production
     env_file:
       - .env
+    environment:
+      APP_KEY: "${APP_KEY:?APP_KEY is required}"
+      DB_PASSWORD: "${DB_PASSWORD:?DB_PASSWORD is required}"
     command: ["php", "artisan", "schedule:work"]
     volumes:
       - app-storage:/app/storage
@@ -57,7 +63,7 @@ services:
     environment:
       POSTGRES_DB: "${DB_DATABASE:-argus}"
       POSTGRES_USER: "${DB_USERNAME:-argus}"
-      POSTGRES_PASSWORD: "${DB_PASSWORD:?Set DB_PASSWORD in .env}"
+      POSTGRES_PASSWORD: "${DB_PASSWORD:?DB_PASSWORD is required}"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
       interval: 2s
