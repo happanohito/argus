@@ -54,7 +54,7 @@ input:not([type='hidden']), select {
     font: inherit;
 }
 
-button {
+button, .server-create-action {
     padding: 0.65rem 1rem;
     border: 1px solid transparent;
     border-radius: 0.4rem;
@@ -65,7 +65,8 @@ button {
     cursor: pointer;
 }
 
-button:hover { filter: brightness(1.1); }
+button:hover, .server-create-action:hover { filter: brightness(1.1); }
+.server-create-action { text-decoration: none; }
 button.secondary { color: inherit; background: var(--panel); border-color: var(--border); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .error { margin: 0 0 0.5rem; color: #ffb9b1; }
@@ -93,6 +94,8 @@ dt { color: var(--muted); }
 dd { overflow-wrap: anywhere; }
 
 .server-list { margin-bottom: 1.25rem; }
+.server-list-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; margin-bottom: 1.25rem; }
+.server-list-toolbar h1 { margin: 0; }
 .table-scroll { overflow-x: auto; }
 :is(.server-list, .account-list) table { width: 100%; border-collapse: collapse; text-align: left; }
 :is(.server-list, .account-list) :is(th, td) { padding: 0.65rem 0.75rem; overflow-wrap: anywhere; }

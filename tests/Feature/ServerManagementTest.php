@@ -11,6 +11,7 @@ it('requires login for listing, registering, and editing servers', function () {
     $server = Server::create(['name' => 'Existing server', 'host' => 'server.internal']);
 
     $this->get(route('servers.index'))->assertRedirect(route('login'));
+    $this->get(route('servers.create'))->assertRedirect(route('login'));
     $this->post(route('servers.store'), ['name' => 'New server', 'host' => 'new.internal'])->assertRedirect(route('login'));
     $this->get(route('servers.edit', $server))->assertRedirect(route('login'));
     $this->patch(route('servers.update', $server), ['name' => 'Changed server', 'host' => 'changed.internal'])->assertRedirect(route('login'));
@@ -23,16 +24,25 @@ it('registers a server, lists it, and updates it through the edit form', functio
     $this->actingAs(User::factory()->admin()->create());
     $details = ['name' => 'Compute Engine VM', 'host' => '192.0.2.10', 'notes' => 'Google Cloud・監視デモ用'];
 
+    $this->get(route('servers.create'))->assertOk()->assertViewHas('page', 'server-form')
+        ->assertViewHas('props', fn (array $props) => ! $props['editing']
+            && $props['formAction'] === route('servers.store', absolute: false)
+            && $props['agentSettings'] === null
+            && ! array_key_exists('servers', $props));
+
     $this->post(route('servers.store'), $details)->assertRedirect(route('servers.index'));
     $this->assertDatabaseHas('servers', $details);
 
     $server = Server::query()->sole();
     $this->get(route('servers.index'))
-        ->assertOk()
-        ->assertViewHas('props', fn (array $props) => $props['servers']->sole()->only(['name', 'host', 'notes']) === $details);
+        ->assertOk()->assertViewHas('page', 'servers')
+        ->assertViewHas('props', fn (array $props) => $props['servers']->sole()->only(['name', 'host', 'notes']) === $details
+            && ! array_key_exists('formAction', $props));
     $this->get(route('servers.edit', $server))
-        ->assertOk()
-        ->assertViewHas('props', fn (array $props) => $props['editing'] && $props['values'] === $details);
+        ->assertOk()->assertViewHas('page', 'server-form')
+        ->assertViewHas('props', fn (array $props) => $props['editing'] && $props['values'] === $details
+            && $props['formAction'] === route('servers.update', $server, absolute: false)
+            && ! array_key_exists('servers', $props));
 
     $updated = ['name' => 'Internal VM', 'host' => 'vm-1.internal', 'notes' => '夜間は停止'];
     $this->patch(route('servers.update', $server), $updated)->assertRedirect(route('servers.index'));
@@ -70,13 +80,15 @@ it('rejects invalid hosts without changing the stored server', function () {
     $this->actingAs(User::factory()->admin()->create());
     $server = Server::create(['name' => 'Existing server', 'host' => 'server.internal']);
 
-    $this->from(route('servers.index'))
+    $createUrl = route('servers.create');
+    $this->from($createUrl)
         ->post(route('servers.store'), ['name' => 'Invalid address', 'host' => '192.0.2.999'])
-        ->assertRedirect(route('servers.index'))
+        ->assertRedirect($createUrl)
         ->assertSessionHasErrors('host');
+    $this->get($createUrl)->assertViewHas('props', fn (array $props) => $props['values']['name'] === 'Invalid address');
 
     $editUrl = route('servers.edit', $server);
-    $this->from($editUrl)
+    $this->from(route('servers.monitoring.token', $server))
         ->patch(route('servers.update', $server), ['name' => 'New name', 'host' => 'https://server.internal/'])
         ->assertRedirect($editUrl)
         ->assertSessionHasErrors('host');

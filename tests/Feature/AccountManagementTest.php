@@ -142,6 +142,7 @@ it('permits a general user to read monitoring and denies direct server or token 
 
     $details = ['name' => 'Changed VM', 'host' => 'changed.internal'];
     $this->post(route('servers.store'), $details)->assertForbidden();
+    $this->get(route('servers.create'))->assertForbidden();
     $this->get(route('servers.edit', $server))->assertForbidden();
     $this->patch(route('servers.update', $server), $details)->assertForbidden();
     $this->post(route('servers.monitoring.token', $server))->assertForbidden();

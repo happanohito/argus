@@ -28,7 +28,7 @@ Route::middleware(['auth', 'auth.session'])->group(function (): void {
         Route::get('/', [AccountController::class, 'index'])->name('dashboard');
         Route::get('/accounts', fn () => to_route('dashboard'))->name('accounts.index');
         Route::resource('accounts', AccountController::class)->only(['create', 'store', 'edit', 'update']);
-        Route::resource('servers', ServerController::class)->only(['store', 'edit', 'update']);
+        Route::resource('servers', ServerController::class)->only(['create', 'store', 'edit', 'update']);
         Route::post('/servers/{server}/monitoring/token', [ServerController::class, 'issueMonitoringToken'])->name('servers.monitoring.token');
     });
 

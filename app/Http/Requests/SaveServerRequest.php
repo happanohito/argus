@@ -7,6 +7,13 @@ use Illuminate\Foundation\Http\FormRequest;
 
 class SaveServerRequest extends FormRequest
 {
+    protected function getRedirectUrl(): string
+    {
+        $server = $this->route('server');
+
+        return $server === null ? route('servers.create') : route('servers.edit', $server);
+    }
+
     public function rules(): array
     {
         return [

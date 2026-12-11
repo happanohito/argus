@@ -13,12 +13,25 @@ class ServerController extends Controller
 {
     public function index(Request $request): View
     {
-        return $this->page($request);
+        return view('app', [
+            'page' => 'servers',
+            'props' => [
+                'csrfToken' => csrf_token(),
+                'canAdminister' => $request->user()->can('administer'),
+                'servers' => Server::query()->orderBy('name')->orderBy('id')->get(['id', 'name', 'host', 'notes']),
+                'status' => $request->session()->get('status', ''),
+            ],
+        ]);
+    }
+
+    public function create(Request $request): View
+    {
+        return $this->form($request);
     }
 
     public function edit(Request $request, Server $server): View
     {
-        return $this->page($request, $server);
+        return $this->form($request, $server);
     }
 
     public function store(SaveServerRequest $request): RedirectResponse
@@ -40,10 +53,10 @@ class ServerController extends Controller
         $token = bin2hex(random_bytes(32));
         $server->forceFill(['monitoring_token_hash' => hash('sha256', $token)])->save();
 
-        return response($this->page($request, $server, $token))->header('Cache-Control', 'no-store');
+        return response($this->form($request, $server, $token))->header('Cache-Control', 'no-store');
     }
 
-    private function page(Request $request, ?Server $server = null, ?string $token = null): View
+    private function form(Request $request, ?Server $server = null, ?string $token = null): View
     {
         $values = [];
         foreach (['name', 'host', 'notes'] as $field) {
@@ -52,22 +65,18 @@ class ServerController extends Controller
         }
 
         return view('app', [
-            'page' => 'servers',
+            'page' => 'server-form',
             'props' => [
                 'csrfToken' => csrf_token(),
-                'canAdminister' => $request->user()->can('administer'),
-                'servers' => Server::query()->orderBy('name')->orderBy('id')->get(['id', 'name', 'host', 'notes']),
                 'editing' => $server !== null,
                 'formAction' => $server ? route('servers.update', $server, absolute: false) : route('servers.store', absolute: false),
                 'values' => $values,
                 'errors' => (object) ($request->session()->get('errors')?->getMessages() ?? []),
-                'status' => $request->session()->get('status', ''),
                 'agentSettings' => $server === null ? null : [
                     'tokenAction' => route('servers.monitoring.token', $server, absolute: false),
                     'hasToken' => $server->monitoring_token_hash !== null,
                     'newToken' => $token,
-                    'endpoint' => route('api.server-metrics.store', $server),
-                    'endpointPath' => route('api.server-metrics.store', $server, absolute: false),
+                    'endpoint' => $request->isSecure() ? route('api.server-metrics.store', $server) : null,
                 ],
             ],
         ]);

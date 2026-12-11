@@ -30,11 +30,15 @@ it('issues and rotates a token and shows the most recent authenticated metrics',
 
     $this->get($page)->assertOk()->assertViewHas('props', fn (array $props) => $props['receivedAt'] === null
         && ! array_key_exists('agentSettings', $props));
-    $this->get(route('servers.index'))->assertViewHas('props', fn (array $props) => $props['agentSettings'] === null);
+    $this->get(route('servers.index'))->assertViewHas('props', fn (array $props) => ! array_key_exists('agentSettings', $props));
     $this->get($edit)->assertOk()->assertViewHas('props', fn (array $props) => $props['agentSettings']['newToken'] === null
-        && ! $props['agentSettings']['hasToken']);
+        && ! $props['agentSettings']['hasToken']
+        && $props['agentSettings']['endpoint'] === null
+        && ! array_key_exists('endpointPath', $props['agentSettings']));
+    $this->get('https://localhost'.route('servers.edit', $server, absolute: false))->assertOk()
+        ->assertViewHas('props', fn (array $props) => $props['agentSettings']['endpoint'] === $endpoint);
 
-    $issued = $this->post($issue)->assertOk()->assertViewHas('page', 'servers');
+    $issued = $this->post($issue)->assertOk()->assertViewHas('page', 'server-form');
     $token = $issued->original->getData()['props']['agentSettings']['newToken'];
     expect($issued->headers->get('Cache-Control'))->toContain('no-store');
     expect($server->refresh()->monitoring_token_hash)->toBe(hash('sha256', $token));
