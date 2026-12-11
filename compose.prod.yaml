@@ -22,6 +22,11 @@ services:
       context: .
       target: web
     image: argus-web:production
+    logging:
+      driver: local
+      options:
+        max-size: "10m"
+        max-file: "3"
     ports:
       - "80:80"
       - "443:443"

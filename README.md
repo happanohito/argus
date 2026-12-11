@@ -39,7 +39,7 @@ Pestの認証テストはインメモリのSQLiteを使います。アプリ本�
 
 ## Google Cloud VMで本番構成を起動する
 
-開発用Composeとは別に、PHP-FPM、Nginx、PostgreSQL、スケジューラーを起動できます。既存の `.env` とPostgreSQLボリュームを引き継ぐため、VM上の `.env` にある `APP_KEY`、`DB_DATABASE`、`DB_USERNAME`、`DB_PASSWORD` は保持してください。`APP_ENV=production`、`APP_DEBUG=false`、`APP_URL=https://happanohito.tokyo` に設定し、`ARGUS_TRUSTED_PROXIES=*` を追加します。
+開発用Composeとは別に、PHP-FPM、Nginx、PostgreSQL、スケジューラーを起動できます。既存の `.env` とPostgreSQLボリュームを引き継ぐため、VM上の `.env` にある `APP_KEY`、`DB_DATABASE`、`DB_USERNAME`、`DB_PASSWORD` は保持してください。`APP_ENV=production`、`APP_DEBUG=false`、`APP_URL=https://happanohito.tokyo` に設定します。この構成ではVM上のNginxが直接HTTPSを受けるため、以前の手順で `ARGUS_TRUSTED_PROXIES=*` を設定していた場合は、その行を `.env` から削除して `app` と `scheduler` を再作成します。
 
 リポジトリを更新した後、VM上で次を実行します。既存のPostgreSQLボリュームは同じComposeプロジェクト名で引き継ぎます。既存サービスを止めるタイミングで一時的に停止しますが、`down -v` は実行しないでください。
 
@@ -92,10 +92,23 @@ docker compose -f compose.prod.yaml up -d --force-recreate web
 sudo systemctl enable --now certbot.timer
 sudo ln -sfn "$(pwd)/scripts/reload-nginx-after-certbot.sh" \
   /etc/letsencrypt/renewal-hooks/deploy/reload-argus-nginx
+sudo certbot renew --dry-run --run-deploy-hooks
 curl -I --max-time 10 https://happanohito.tokyo/up
 ```
 
 `YOUR_EMAIL` は証明書更新通知を受け取れるメールアドレスに置き換えてください。証明書を取得するまではNginxはHTTP設定で起動し、取得後の再作成でHTTPSへ切り替わります。
+
+### Nginx設定を更新する
+
+設定は `web` イメージに含まれます。リポジトリを更新したら、新しいイメージの構文を確認してから `web` を入れ替えます。構文確認時は、稼働中の `app` と取得済みの証明書を利用します。
+
+```bash
+docker compose -f compose.prod.yaml build web &&
+docker compose -f compose.prod.yaml run --rm --no-deps web nginx -t &&
+docker compose -f compose.prod.yaml up -d --no-deps web
+```
+
+公開後は `/login` と `/up` を確認します。CSP は Report-Only で配信するため、ログイン、サーバー一覧、監視画面でブラウザーの開発者ツールに違反が出ないか確認してください。nginx のアクセスログはリクエストメソッド、ステータス、処理時間などを記録します。URL と Referer は記録対象から外し、Docker のログは1ファイル10 MB、最大3ファイルでローテーションします。
 
 ## Linux VMを監視する
 

@@ -51,6 +51,7 @@ CMD ["php-fpm"]
 
 FROM nginx:stable-alpine AS web
 COPY --from=app /app/public /usr/share/nginx/html
+COPY deploy/nginx-common.conf /etc/nginx/conf.d/00-argus.conf
 COPY deploy/nginx.conf /etc/nginx/nginx-http.conf
 COPY deploy/nginx-https.conf /etc/nginx/nginx-https.conf
 COPY deploy/select-nginx-config.sh /docker-entrypoint.d/40-select-nginx-config.sh
