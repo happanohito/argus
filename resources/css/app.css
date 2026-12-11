@@ -80,6 +80,12 @@ button.secondary { color: inherit; background: var(--panel); border-color: var(-
 .account-action { display: inline-block; margin-top: 1rem; color: var(--accent); }
 .account-create form { display: grid; gap: 1rem; }
 .account-create label { display: block; margin-bottom: 0.25rem; }
+.account-field-label { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.65rem; margin-bottom: 0.25rem; }
+.account-field-label label { margin-bottom: 0; }
+.account-field-label span { color: var(--muted); font-size: 0.875rem; }
+.account-password-control { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.5rem; margin-bottom: 0.5rem; }
+.account-password-control input { min-width: 0; margin-bottom: 0; }
+.account-password-control button { display: grid; place-items: center; min-inline-size: 2.75rem; padding: 0.5rem; }
 .account-create [aria-invalid='true'] { border-color: #ffb9b1; }
 dl, dd { margin: 0; }
 dl div + div { margin-top: 0.75rem; }
@@ -88,12 +94,12 @@ dd { overflow-wrap: anywhere; }
 
 .server-list { margin-bottom: 1.25rem; }
 .table-scroll { overflow-x: auto; }
-.server-list table { width: 100%; border-collapse: collapse; text-align: left; }
-.server-list th, .server-list td { padding: 0.65rem 0.75rem; overflow-wrap: anywhere; }
-.server-list thead { color: var(--muted); }
-.server-list tbody tr { border-top: 1px solid var(--border); }
-.server-list th:last-child, .server-list td:last-child { white-space: nowrap; }
-.server-list a, .form-actions a, .status { color: var(--accent); }
+:is(.server-list, .account-list) table { width: 100%; border-collapse: collapse; text-align: left; }
+:is(.server-list, .account-list) :is(th, td) { padding: 0.65rem 0.75rem; overflow-wrap: anywhere; }
+:is(.server-list, .account-list) thead { color: var(--muted); }
+:is(.server-list, .account-list) tbody tr { border-top: 1px solid var(--border); }
+:is(.server-list, .account-list) :is(th, td):last-child { white-space: nowrap; }
+:is(.server-list, .account-list) a, .form-actions a, .status { color: var(--accent); }
 .server-form { max-width: 36rem; }
 .server-form form { display: grid; gap: 0.75rem; }
 .server-form label { display: block; margin-bottom: 0.25rem; }

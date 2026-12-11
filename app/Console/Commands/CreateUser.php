@@ -26,7 +26,7 @@ class CreateUser extends Command
             'password' => $password,
             'password_confirmation' => $confirmation,
         ], CreateAccount::rules(), [
-            'password.regex' => 'The password must be 72 bytes or fewer and cannot contain a null byte.',
+            'password.regex' => 'The password is too long or includes an unsupported character.',
         ]);
 
         if ($validator->fails()) {

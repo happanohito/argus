@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{{ ['login' => 'ログイン', 'dashboard' => '管理画面', 'servers' => 'サーバー', 'monitoring' => '監視', 'password-reset' => 'パスワード再設定', 'account-create' => 'アカウント作成'][$page] }} | argus</title>
+    <title>{{ ['login' => 'ログイン', 'dashboard' => '管理画面', 'servers' => 'サーバー', 'monitoring' => '監視', 'password-reset' => 'パスワード再設定', 'account-create' => ($props['editing'] ?? false) ? 'アカウント編集' : 'アカウント作成'][$page] }} | argus</title>
     @vite('resources/js/app.ts')
 </head>
 <body>

@@ -42,6 +42,12 @@ class SessionController extends Controller
 
         $request->session()->regenerate();
 
+        if (! $request->user()->can('administer')) {
+            $request->session()->forget('url.intended');
+
+            return to_route('servers.index');
+        }
+
         return redirect()->intended(route('dashboard'));
     }
 

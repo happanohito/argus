@@ -18,10 +18,11 @@ it('authenticates a user and clears their session on logout', function () {
     $this->post('/login', [
         'email' => 'Developer@example.test',
         'password' => 'password',
-    ])->assertRedirect(route('dashboard'));
+    ])->assertRedirect(route('servers.index'));
 
     $this->assertAuthenticatedAs($user);
-    $this->get('/')->assertOk()->assertSee($user->email);
+    $this->get(route('servers.index'))->assertOk();
+    $this->get('/')->assertForbidden();
     $this->post('/logout')->assertRedirect(route('login'));
     $this->assertGuest();
     $this->get('/')->assertRedirect(route('login'));

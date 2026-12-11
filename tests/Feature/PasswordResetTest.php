@@ -16,7 +16,7 @@ it('offers password recovery to a guest', function () {
         ->assertViewHas('props', fn (array $props) => $props['resetting'] === false);
 
     $this->actingAs(User::factory()->create())->get(route('password.request'))
-        ->assertRedirect(route('dashboard'));
+        ->assertRedirect(route('servers.index'));
 });
 
 it('does not reveal registered addresses and emails a link using the configured app URL', function () {
@@ -75,7 +75,7 @@ it('uses a reset token once, revokes prior database sessions, and accepts only t
         ->assertRedirect($reset)->assertSessionHasErrors('request');
 
     $this->post(route('login'), ['email' => $user->email, 'password' => 'password'])->assertSessionHasErrors('email');
-    $this->post(route('login'), ['email' => $user->email, 'password' => $password])->assertRedirect(route('dashboard'));
+    $this->post(route('login'), ['email' => $user->email, 'password' => $password])->assertRedirect(route('servers.index'));
     $this->assertAuthenticatedAs($user);
 });
 
@@ -87,7 +87,7 @@ it('rejects malformed passwords and expired tokens without flashing passwords', 
 
     $longPassword = str_repeat('あ', 25);
     $this->post($update, ['email' => $user->email, 'password' => $longPassword, 'password_confirmation' => $longPassword])
-        ->assertRedirect($reset)->assertSessionHasErrors('password')
+        ->assertRedirect($reset)->assertSessionHasErrors(['password' => 'パスワードが長すぎるか、使用できない文字が含まれています。'])
         ->assertSessionMissing('_old_input.password')->assertSessionMissing('_old_input.password_confirmation');
 
     $this->post($update, ['email' => $user->email, 'password' => 'new argus password', 'password_confirmation' => 'different password'])
@@ -102,12 +102,12 @@ it('rejects malformed passwords and expired tokens without flashing passwords', 
 
 it('invalidates a non-database session after its password hash changes', function () {
     $user = User::factory()->create();
-    $this->actingAs($user)->get(route('dashboard'))->assertOk();
+    $this->actingAs($user)->get(route('servers.index'))->assertOk();
     expect(session()->has('password_hash_web'))->toBeTrue();
 
     $user->update(['password' => Hash::make('new argus password')]);
 
-    $this->getJson(route('dashboard'))->assertUnauthorized();
+    $this->getJson(route('servers.index'))->assertUnauthorized();
     $this->assertGuest();
 });
 

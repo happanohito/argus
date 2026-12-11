@@ -82,7 +82,7 @@ const formatDate = (value: string) => new Date(value).toLocaleString('ja-JP');
 </script>
 
 <template>
-    <AppHeader :csrf-token="csrfToken" current="servers" />
+    <AppHeader :csrf-token="csrfToken" current="servers" :can-administer="canAdminister" />
 
     <main class="dashboard monitoring">
         <nav class="monitoring-navigation" aria-label="サーバー">

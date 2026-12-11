@@ -37,7 +37,7 @@ defineProps<{
                             :aria-invalid="errors.password ? true : undefined"
                             :aria-describedby="errors.password ? 'password-hint new-password-error' : 'password-hint'"
                         >
-                        <p id="password-hint" class="empty">12文字以上、72バイト以内</p>
+                        <p id="password-hint" class="empty">12文字以上</p>
                         <p v-if="errors.password" id="new-password-error" class="error">{{ errors.password[0] }}</p>
                     </div>
 

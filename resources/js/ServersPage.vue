@@ -30,7 +30,7 @@ const fields = [
 </script>
 
 <template>
-    <AppHeader :csrf-token="csrfToken" current="servers" />
+    <AppHeader :csrf-token="csrfToken" current="servers" :can-administer="canAdminister" />
 
     <main class="dashboard">
         <h1>サーバー</h1>

@@ -22,7 +22,7 @@ class ResetPasswordRequest extends FormRequest
             'string' => ':attributeは文字列で入力してください。',
             'email.email' => 'メールアドレスを正しく入力してください。',
             'min.string' => ':attributeは:min文字以上で入力してください。',
-            'regex' => ':attributeは72バイト以内で入力してください。NUL文字は使用できません。',
+            'password.regex' => 'パスワードが長すぎるか、使用できない文字が含まれています。',
             'password.confirmed' => '新しいパスワードと確認入力が一致しません。',
         ];
     }

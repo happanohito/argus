@@ -34,7 +34,7 @@ class StoreAccountRequest extends FormRequest
             'email.email' => 'メールアドレスを正しく入力してください。',
             'email.unique' => 'このメールアドレスはすでに使われています。',
             'password.confirmed' => 'パスワードと確認入力が一致しません。',
-            'password.regex' => 'パスワードは72バイト以内で入力してください。NUL文字は使用できません。',
+            'password.regex' => 'パスワードが長すぎるか、使用できない文字が含まれています。',
             'role.in' => '一般ユーザーか管理者を選んでください。',
         ];
     }
