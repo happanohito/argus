@@ -28,11 +28,12 @@ const snapshot = ref<MonitoringSnapshot>({
     historyEnd: props.historyEnd,
 });
 const refreshProblem = ref<'connection' | 'session' | null>(null);
+let sessionRetryAt = 0;
 let refreshTimer: number | undefined;
 let activeRequest: AbortController | undefined;
 
 async function refreshMetrics() {
-    if (document.hidden || activeRequest || refreshProblem.value === 'session') return;
+    if (document.hidden || activeRequest) return;
 
     const request = new AbortController();
     activeRequest = request;
@@ -47,7 +48,7 @@ async function refreshMetrics() {
 
         if (response.status === 401) {
             refreshProblem.value = 'session';
-            window.clearInterval(refreshTimer);
+            sessionRetryAt = window.performance.now() + 30_000;
             return;
         }
 
@@ -64,16 +65,24 @@ async function refreshMetrics() {
 }
 
 onMounted(() => {
-    refreshTimer = window.setInterval(refreshMetrics, 5_000);
+    refreshTimer = window.setInterval(() => {
+        if (refreshProblem.value !== 'session' || window.performance.now() >= sessionRetryAt) {
+            void refreshMetrics();
+        }
+    }, 5_000);
     document.addEventListener('visibilitychange', refreshMetrics);
+    window.addEventListener('focus', refreshMetrics);
     window.addEventListener('online', refreshMetrics);
+    window.addEventListener('pageshow', refreshMetrics);
     void refreshMetrics();
 });
 
 onUnmounted(() => {
     window.clearInterval(refreshTimer);
     document.removeEventListener('visibilitychange', refreshMetrics);
+    window.removeEventListener('focus', refreshMetrics);
     window.removeEventListener('online', refreshMetrics);
+    window.removeEventListener('pageshow', refreshMetrics);
     activeRequest?.abort();
 });
 

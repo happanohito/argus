@@ -76,7 +76,10 @@ it('issues and rotates a token and shows the most recent authenticated metrics',
     $this->withToken($rotated)->postJson($endpoint, ['cpu_percent' => 0, 'memory_percent' => 100])->assertNoContent();
     $this->get($page)->assertViewHas('props', fn (array $props) => $props['receiving']
         && $props['cpuPercent'] === 0.0 && $props['memoryPercent'] === 100.0);
-    $this->getJson($snapshot)->assertOk()->assertJsonPath('receiving', true)->assertJsonCount(2, 'history');
+    $this->getJson($snapshot)->assertOk()
+        ->assertJsonPath('receivedAt', now()->toIso8601String())
+        ->assertJsonPath('receiving', true)
+        ->assertJsonCount(2, 'history');
     expect($server->metrics()->orderBy('received_at')->pluck('cpu_percent')->all())->toBe([25.25, 0.0]);
 });
 
