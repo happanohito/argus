@@ -11,17 +11,20 @@ use Illuminate\Http\Response;
 
 class ServerController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request): Response
     {
-        return view('app', [
+        $canAdminister = $request->user()->can('administer');
+        $columns = $canAdminister ? ['id', 'name', 'host', 'notes'] : ['id', 'name', 'notes'];
+
+        return response()->view('app', [
             'page' => 'servers',
             'props' => [
                 'csrfToken' => csrf_token(),
-                'canAdminister' => $request->user()->can('administer'),
-                'servers' => Server::query()->orderBy('name')->orderBy('id')->get(['id', 'name', 'host', 'notes']),
+                'canAdminister' => $canAdminister,
+                'servers' => Server::query()->orderBy('name')->orderBy('id')->get($columns),
                 'status' => $request->session()->get('status', ''),
             ],
-        ]);
+        ])->header('Cache-Control', 'no-store');
     }
 
     public function create(Request $request): View

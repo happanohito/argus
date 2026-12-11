@@ -133,13 +133,16 @@ it('keeps at least one administrator and returns a self-demoted user to the serv
 });
 
 it('permits a general user to read monitoring and denies direct server or token changes', function () {
-    $server = Server::create(['name' => 'VM', 'host' => 'vm.internal']);
+    $server = Server::create(['name' => 'VM', 'host' => '192.0.2.10', 'notes' => 'デモ用']);
     $this->actingAs(User::factory()->create());
 
-    $this->get(route('servers.index'))->assertOk()->assertViewHas('props', fn (array $props) => ! $props['canAdminister']);
-    $this->get(route('servers.monitoring.show', $server))->assertOk()
-        ->assertViewHas('props', fn (array $props) => ! $props['canAdminister']);
-    $this->getJson(route('servers.monitoring.snapshot', $server))->assertOk();
+    $this->get(route('servers.index'))->assertOk()->assertDontSee($server->host)
+        ->assertViewHas('props', fn (array $props) => ! $props['canAdminister']
+            && $props['servers']->sole()->getAttributes() === $server->only(['id', 'name', 'notes']));
+    $this->get(route('servers.monitoring.show', $server))->assertOk()->assertDontSee($server->host)
+        ->assertViewHas('props', fn (array $props) => ! $props['canAdminister']
+            && $props['server'] === $server->only(['id', 'name']));
+    $this->getJson(route('servers.monitoring.snapshot', $server))->assertOk()->assertDontSee($server->host);
 
     $details = ['name' => 'Changed VM', 'host' => 'changed.internal'];
     $this->post(route('servers.store'), $details)->assertForbidden();
@@ -149,7 +152,11 @@ it('permits a general user to read monitoring and denies direct server or token 
     $this->post(route('servers.monitoring.token', $server))->assertForbidden();
 
     $this->assertDatabaseCount('servers', 1);
-    expect($server->refresh()->host)->toBe('vm.internal')->and($server->monitoring_token_hash)->toBeNull();
+    expect($server->refresh()->host)->toBe('192.0.2.10')->and($server->monitoring_token_hash)->toBeNull();
+
+    $this->actingAs(User::factory()->admin()->create());
+    $this->get(route('servers.index'))->assertOk()->assertSee($server->host);
+    $this->get(route('servers.monitoring.show', $server))->assertOk()->assertSee($server->host);
 });
 
 it('grants administrator access only to the existing user selected in the console', function () {

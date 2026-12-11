@@ -15,7 +15,7 @@ type MonitoringSnapshot = {
 const props = defineProps<MonitoringSnapshot & {
     csrfToken: string;
     canAdminister: boolean;
-    server: { id: number; name: string; host: string };
+    server: { id: number; name: string; host?: string };
     snapshotPath: string;
 }>();
 
@@ -90,7 +90,7 @@ const formatDate = (value: string) => new Date(value).toLocaleString('ja-JP');
             <a v-if="canAdminister" :href="`/servers/${server.id}/edit`">編集</a>
         </nav>
         <h1>{{ server.name }} の監視</h1>
-        <p class="empty">{{ server.host }}</p>
+        <p v-if="server.host" class="empty">{{ server.host }}</p>
 
         <section class="panel" aria-labelledby="metrics-heading">
             <h2 id="metrics-heading">最新の測定値</h2>

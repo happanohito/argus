@@ -14,12 +14,14 @@ class MonitoringController extends Controller
 {
     public function show(Request $request, Server $server): Response
     {
+        $canAdminister = $request->user()->can('administer');
+
         return response()->view('app', [
             'page' => 'monitoring',
             'props' => [
                 'csrfToken' => csrf_token(),
-                'canAdminister' => $request->user()->can('administer'),
-                'server' => $server->only(['id', 'name', 'host']),
+                'canAdminister' => $canAdminister,
+                'server' => $server->only($canAdminister ? ['id', 'name', 'host'] : ['id', 'name']),
                 ...$this->snapshotData($server),
                 'snapshotPath' => route('servers.monitoring.snapshot', $server, absolute: false),
             ],

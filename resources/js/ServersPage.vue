@@ -4,7 +4,7 @@ import AppHeader from './AppHeader.vue';
 defineProps<{
     csrfToken: string;
     canAdminister: boolean;
-    servers: { id: number; name: string; host: string; notes: string | null }[];
+    servers: { id: number; name: string; host?: string; notes: string | null }[];
     status: string;
 }>();
 </script>
@@ -26,7 +26,7 @@ defineProps<{
                     <thead>
                         <tr>
                             <th scope="col">表示名</th>
-                            <th scope="col">接続先</th>
+                            <th v-if="canAdminister" scope="col">接続先</th>
                             <th scope="col">備考</th>
                             <th scope="col">操作</th>
                         </tr>
@@ -34,7 +34,7 @@ defineProps<{
                     <tbody>
                         <tr v-for="server in servers" :key="server.id">
                             <th scope="row">{{ server.name }}</th>
-                            <td>{{ server.host }}</td>
+                            <td v-if="canAdminister">{{ server.host }}</td>
                             <td>{{ server.notes || '—' }}</td>
                             <td class="server-actions">
                                 <a :href="`/servers/${server.id}/monitoring`" :aria-label="`${server.name}の監視`">監視</a>
