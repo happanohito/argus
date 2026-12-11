@@ -24,7 +24,7 @@ const passwordVisible = reactive({ password: false, password_confirmation: false
 </script>
 
 <template>
-    <AppHeader :csrf-token="csrfToken" current="dashboard" :can-administer="true" />
+    <AppHeader :csrf-token="csrfToken" current="accounts" :can-administer="true" />
 
     <main class="dashboard">
         <h1>{{ title }}</h1>
@@ -88,7 +88,7 @@ const passwordVisible = reactive({ password: false, password_confirmation: false
 
                 <div class="form-actions">
                     <button type="submit">{{ editing ? '保存' : '作成' }}</button>
-                    <a href="/">管理画面に戻る</a>
+                    <a href="/accounts">アカウント一覧に戻る</a>
                 </div>
             </form>
         </section>

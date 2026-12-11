@@ -1,6 +1,6 @@
 import { createApp } from 'vue';
 import AccountCreatePage from './AccountCreatePage.vue';
-import DashboardPage from './DashboardPage.vue';
+import AccountsPage from './AccountsPage.vue';
 import LoginPage from './LoginPage.vue';
 import MonitoringPage from './MonitoringPage.vue';
 import PasswordResetPage from './PasswordResetPage.vue';
@@ -11,7 +11,7 @@ import '../css/app.css';
 const root = document.querySelector<HTMLElement>('#app');
 const pages = {
     login: LoginPage,
-    dashboard: DashboardPage,
+    accounts: AccountsPage,
     servers: ServersPage,
     'server-form': ServerFormPage,
     monitoring: MonitoringPage,
@@ -21,7 +21,7 @@ const pages = {
 
 if (root) {
     const props = JSON.parse(root.dataset.props ?? '{}');
-    const page = pages[root.dataset.page as keyof typeof pages] ?? DashboardPage;
+    const page = pages[root.dataset.page as keyof typeof pages] ?? AccountsPage;
 
     createApp(page, props).mount(root);
 }

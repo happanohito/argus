@@ -48,7 +48,7 @@ class SessionController extends Controller
             return to_route('servers.index');
         }
 
-        return redirect()->intended(route('dashboard'));
+        return redirect()->intended(route('accounts.index'));
     }
 
     public function destroy(Request $request): RedirectResponse

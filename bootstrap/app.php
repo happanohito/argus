@@ -17,7 +17,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->redirectUsersTo(
-            fn (Request $request): string => route($request->user()->can('administer') ? 'dashboard' : 'servers.index'),
+            fn (Request $request): string => route($request->user()->can('administer') ? 'accounts.index' : 'servers.index'),
         );
 
         $proxies = getenv('ARGUS_TRUSTED_PROXIES');

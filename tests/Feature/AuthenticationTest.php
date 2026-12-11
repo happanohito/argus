@@ -7,7 +7,7 @@ use Illuminate\Support\Str;
 
 uses(RefreshDatabase::class);
 
-it('requires a session to view the dashboard', function () {
+it('requires a session to visit the home page', function () {
     $this->get('/')->assertRedirect(route('login'));
     $this->get('/login')->assertOk();
 });
@@ -60,7 +60,7 @@ it('seeds the local administrator without duplicating it or resetting its passwo
         '_token' => $csrfToken,
         'email' => 'developer@example.test',
         'password' => 'argus-local-dev',
-    ])->assertRedirect(route('dashboard'));
+    ])->assertRedirect(route('accounts.index'));
 
     $user = User::where('email', 'developer@example.test')->firstOrFail();
     $this->assertAuthenticatedAs($user);

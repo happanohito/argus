@@ -12,7 +12,7 @@ uses(RefreshDatabase::class);
 
 it('requires an authenticated administrator to list, create, or edit accounts', function () {
     $account = User::factory()->create();
-    $this->get(route('dashboard'))->assertRedirect(route('login'));
+    $this->get('/')->assertRedirect(route('login'));
     $this->get(route('accounts.index'))->assertRedirect(route('login'));
     $this->get(route('accounts.create'))->assertRedirect(route('login'));
     $this->post(route('accounts.store'))->assertRedirect(route('login'));
@@ -20,7 +20,7 @@ it('requires an authenticated administrator to list, create, or edit accounts', 
     $this->patch(route('accounts.update', $account))->assertRedirect(route('login'));
 
     $this->actingAs($account);
-    $this->get(route('dashboard'))->assertForbidden();
+    $this->get('/')->assertForbidden();
     $this->get(route('accounts.index'))->assertForbidden();
     $this->get(route('accounts.create'))->assertForbidden();
     $this->post(route('accounts.store'), ['role' => 'admin'])->assertForbidden();
@@ -44,15 +44,15 @@ it('lets an administrator create either a member or an administrator', function 
         'password_confirmation' => $password,
     ];
     $this->post(route('accounts.store'), $details)
-        ->assertStatus(303)->assertRedirect(route('dashboard'))->assertSessionHas('status', 'アカウントを作成しました。');
+        ->assertStatus(303)->assertRedirect(route('accounts.index'))->assertSessionHas('status', 'アカウントを作成しました。');
     $member = User::where('email', 'viewer@example.test')->sole();
     expect($member->is_admin)->toBeFalse()->and(Hash::check($password, $member->password))->toBeTrue();
-    $this->get(route('dashboard'))->assertOk()
+    $this->get(route('accounts.index'))->assertOk()
         ->assertViewHas('props', fn (array $props) => $props['status'] === 'アカウントを作成しました。'
             && $props['accounts']->contains($member));
 
     $this->post(route('accounts.store'), [...$details, 'email' => 'admin@example.test', 'role' => 'admin'])
-        ->assertStatus(303)->assertRedirect(route('dashboard'));
+        ->assertStatus(303)->assertRedirect(route('accounts.index'));
     expect(User::where('email', 'admin@example.test')->sole()->is_admin)->toBeTrue();
 
     $invalid = $this->from(route('accounts.index'))->post(route('accounts.store'), [...$details, 'role' => 'owner'])
@@ -73,8 +73,9 @@ it('lists all accounts for administrators and supports editing their identity an
     $originalPasswordHash = $member->password;
     $this->actingAs($admin);
 
-    $this->get(route('accounts.index'))->assertRedirect(route('dashboard'));
-    $this->get(route('dashboard'))->assertOk()->assertSee('<title>管理画面 | argus</title>', false)
+    $this->get('/')->assertRedirect(route('accounts.index'));
+    $this->get(route('accounts.index'))->assertOk()->assertSee('<title>アカウント一覧 | argus</title>', false)
+        ->assertViewHas('page', 'accounts')
         ->assertViewHas('props', fn (array $props) => $props['accounts']->modelKeys() === [$admin->id, $member->id]
             && array_keys($props['accounts']->first()->getAttributes()) === ['id', 'name', 'email', 'is_admin']);
     $edit = route('accounts.edit', $member);
@@ -83,12 +84,12 @@ it('lists all accounts for administrators and supports editing their identity an
         ->assertViewHas('props', fn (array $props) => $props['editing'] && $props['email'] === $member->email && $props['role'] === 'member');
 
     $details = ['name' => 'Updated Name', 'email' => $member->email, 'role' => 'admin', 'password' => ''];
-    $this->post($update, [...$details, '_method' => 'PATCH'])->assertStatus(303)->assertRedirect(route('dashboard'));
+    $this->post($update, [...$details, '_method' => 'PATCH'])->assertStatus(303)->assertRedirect(route('accounts.index'));
     expect($member->refresh()->is_admin)->toBeTrue()->and($member->password)->toBe($originalPasswordHash);
 
-    $this->from(route('dashboard'))->patch($update, [...$details, 'email' => strtoupper($admin->email)])
+    $this->from(route('accounts.index'))->patch($update, [...$details, 'email' => strtoupper($admin->email)])
         ->assertStatus(303)->assertRedirect($edit)->assertSessionHasErrors('email');
-    $this->patch($update, [...$details, 'email' => 'Changed@example.test'])->assertRedirect(route('dashboard'));
+    $this->patch($update, [...$details, 'email' => 'Changed@example.test'])->assertRedirect(route('accounts.index'));
     expect($member->refresh()->email)->toBe('changed@example.test')->and($member->name)->toBe('Updated Name');
 });
 
@@ -109,7 +110,7 @@ it('revokes existing database sessions and reset tokens when an administrator ch
     $this->actingAs($admin)->from($edit)->patch($update, [...$details, 'password_confirmation' => 'different password'])
         ->assertRedirect($edit)->assertSessionHasErrors('password')
         ->assertSessionMissing('_old_input.password')->assertSessionMissing('_old_input.password_confirmation');
-    $this->patch($update, [...$details, 'password_confirmation' => $password])->assertRedirect(route('dashboard'));
+    $this->patch($update, [...$details, 'password_confirmation' => $password])->assertRedirect(route('accounts.index'));
 
     expect(Hash::check($password, $member->refresh()->password))->toBeTrue();
     $this->assertDatabaseMissing('sessions', ['id' => $oldSession]);

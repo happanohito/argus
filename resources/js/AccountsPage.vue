@@ -9,13 +9,12 @@ defineProps<{
 </script>
 
 <template>
-    <AppHeader :csrf-token="csrfToken" current="dashboard" :can-administer="true" />
+    <AppHeader :csrf-token="csrfToken" current="accounts" :can-administer="true" />
 
     <main class="dashboard">
-        <h1>管理画面</h1>
+        <h1 id="accounts-heading">アカウント一覧</h1>
         <p v-if="status" class="status" role="status">{{ status }}</p>
-        <section class="panel account-list" aria-labelledby="accounts">
-            <h2 id="accounts">アカウント一覧</h2>
+        <section class="panel account-list" aria-labelledby="accounts-heading">
             <div class="table-scroll">
                 <table>
                     <thead>

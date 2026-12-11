@@ -22,7 +22,7 @@ class AccountController extends Controller
     public function index(Request $request): View
     {
         return view('app', [
-            'page' => 'dashboard',
+            'page' => 'accounts',
             'props' => [
                 'csrfToken' => csrf_token(),
                 'accounts' => User::query()->orderBy('id')->get(['id', 'name', 'email', 'is_admin']),
@@ -71,7 +71,7 @@ class AccountController extends Controller
             throw ValidationException::withMessages(['email' => 'このメールアドレスはすでに使われています。']);
         }
 
-        return to_route('dashboard', status: Response::HTTP_SEE_OTHER)
+        return to_route('accounts.index', status: Response::HTTP_SEE_OTHER)
             ->with('status', 'アカウントを作成しました。');
     }
 
@@ -142,7 +142,7 @@ class AccountController extends Controller
             }
         }
 
-        return to_route('dashboard', status: Response::HTTP_SEE_OTHER)
+        return to_route('accounts.index', status: Response::HTTP_SEE_OTHER)
             ->with('status', 'アカウントを更新しました。');
     }
 }

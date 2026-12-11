@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ [
         'login' => 'ログイン',
-        'dashboard' => '管理画面',
+        'accounts' => 'アカウント一覧',
         'servers' => 'サーバー一覧',
         'server-form' => ($props['editing'] ?? false) ? 'サーバー編集' : 'サーバー登録',
         'monitoring' => '監視',
