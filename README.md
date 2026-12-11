@@ -39,16 +39,14 @@ Pestの認証テストはインメモリのSQLiteを使います。アプリ本�
 
 ## Google Cloud VMで本番構成を起動する
 
-開発用Composeとは別に、PHP-FPM、Nginx、PostgreSQL、スケジューラーを起動できます。既存の `.env` とPostgreSQLボリュームを引き継ぐため、VM上の `.env` にある `APP_KEY`、`DB_DATABASE`、`DB_USERNAME`、`DB_PASSWORD` は保持してください。`APP_ENV=production`、`APP_DEBUG=false`、`APP_URL=https://happanohito.tokyo` に設定します。この構成ではVM上のNginxが直接HTTPSを受けるため、以前の手順で `ARGUS_TRUSTED_PROXIES=*` を設定していた場合は、その行を `.env` から削除して `app` と `scheduler` を再作成します。
+開発用Composeとは別に、PHP-FPM、Nginx、PostgreSQL、スケジューラーを起動できます。VM上の `.env` に既存の `DB_DATABASE` と `DB_USERNAME` を保持し、`APP_ENV=production`、`APP_DEBUG=false`、`APP_URL=https://happanohito.tokyo` を設定します。この構成ではVM上のNginxが直接HTTPSを受けるため、以前の手順で `ARGUS_TRUSTED_PROXIES=*` を設定していた場合は、その行を `.env` から削除して `app` と `scheduler` を再作成します。
+
+`APP_KEY` と `DB_PASSWORD` は、VMのサービスアカウントを使って Secret Manager の `argus-prod-app-key` と `argus-prod-db-password` から取得します。VMには `curl`、`python3`、`gcloud`、Docker Compose が必要です。シークレットが別のプロジェクトにある場合は `ARGUS_GCP_PROJECT_ID` を指定します。デフォルトではそれぞれバージョン `1` を使い、切り替える場合は `ARGUS_APP_KEY_VERSION` と `ARGUS_DB_PASSWORD_VERSION` で指定します。
 
 リポジトリを更新した後、VM上で次を実行します。既存のPostgreSQLボリュームは同じComposeプロジェクト名で引き継ぎます。既存サービスを止めるタイミングで一時的に停止しますが、`down -v` は実行しないでください。
 
 ```bash
-docker compose -f compose.prod.yaml build app web
-docker compose -f compose.prod.yaml up -d db
-docker compose -f compose.prod.yaml run --rm app php artisan migrate --force
-docker compose -f compose.prod.yaml up -d app web scheduler
-docker compose -f compose.prod.yaml exec -T app php artisan optimize
+./scripts/deploy-prod.sh
 ```
 
 NginxはHTTPの80番ポートを公開し、PHP-FPMとPostgreSQLはComposeネットワーク内に留まります。TLSを設定するまではログイン情報をHTTPで送信しないでください。
@@ -56,8 +54,8 @@ NginxはHTTPの80番ポートを公開し、PHP-FPMとPostgreSQLはComposeネッ
 起動時に `argus-monitoring-https-1` がorphanとして表示されても、監視用トンネルのコンテナなので削除しないでください。初回管理者を作る場合は、VM上で次を実行します。既存の管理者がいる場合は作成せず、必要に応じて権限付与コマンドだけを実行します。
 
 ```bash
-docker compose -f compose.prod.yaml exec app php artisan argus:user:create admin@example.com --name=Admin
-docker compose -f compose.prod.yaml exec app php artisan argus:user:grant-admin admin@example.com
+./scripts/deploy-prod.sh exec app php artisan argus:user:create admin@example.com --name=Admin
+./scripts/deploy-prod.sh exec app php artisan argus:user:grant-admin admin@example.com
 ```
 
 ### HTTPSを有効にする
@@ -73,8 +71,8 @@ sudo install -d -m 0755 /var/www/certbot/.well-known/acme-challenge
 Certbot連携を含むNginxイメージを更新し、HTTPのまま起動します。
 
 ```bash
-docker compose -f compose.prod.yaml build web
-docker compose -f compose.prod.yaml up -d --force-recreate web
+./scripts/deploy-prod.sh build web
+./scripts/deploy-prod.sh up -d --force-recreate web
 ```
 
 有効なメールアドレスを指定して証明書を取得します。
@@ -88,7 +86,7 @@ sudo certbot certonly --webroot -w /var/www/certbot \
 証明書取得後にNginxを再作成すると、HTTPS設定へ切り替わります。更新タイマーと更新後のNginx再読み込みも有効にします。
 
 ```bash
-docker compose -f compose.prod.yaml up -d --force-recreate web
+./scripts/deploy-prod.sh up -d --force-recreate web
 sudo systemctl enable --now certbot.timer
 sudo ln -sfn "$(pwd)/scripts/reload-nginx-after-certbot.sh" \
   /etc/letsencrypt/renewal-hooks/deploy/reload-argus-nginx
@@ -103,9 +101,9 @@ curl -I --max-time 10 https://happanohito.tokyo/up
 設定は `web` イメージに含まれます。リポジトリを更新したら、新しいイメージの構文を確認してから `web` を入れ替えます。構文確認時は、稼働中の `app` と取得済みの証明書を利用します。
 
 ```bash
-docker compose -f compose.prod.yaml build web &&
-docker compose -f compose.prod.yaml run --rm --no-deps web nginx -t &&
-docker compose -f compose.prod.yaml up -d --no-deps web
+./scripts/deploy-prod.sh build web &&
+./scripts/deploy-prod.sh run --rm --no-deps web nginx -t &&
+./scripts/deploy-prod.sh up -d --no-deps web
 ```
 
 公開後は `/login` と `/up` を確認します。CSP は Report-Only で配信するため、ログイン、サーバー一覧、監視画面でブラウザーの開発者ツールに違反が出ないか確認してください。nginx のアクセスログはリクエストメソッド、ステータス、処理時間などを記録します。URL と Referer は記録対象から外し、Docker のログは1ファイル10 MB、最大3ファイルでローテーションします。

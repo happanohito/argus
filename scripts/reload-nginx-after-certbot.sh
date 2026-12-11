@@ -1,8 +1,15 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-script_path="$(readlink -f "${BASH_SOURCE[0]}")"
-project_dir="$(cd "$(dirname "$script_path")/.." && pwd)"
+web_container="$(docker ps -q \
+  --filter "label=com.docker.compose.project=${COMPOSE_PROJECT_NAME:-argus}" \
+  --filter 'label=com.docker.compose.service=web' \
+  --filter 'label=com.docker.compose.oneoff=False')"
 
-docker compose -f "$project_dir/compose.prod.yaml" exec -T web nginx -t
-docker compose -f "$project_dir/compose.prod.yaml" exec -T web nginx -s reload
+if [[ -z "$web_container" || "$web_container" == *$'\n'* ]]; then
+  printf '%s\n' 'Expected exactly one running argus web container.' >&2
+  exit 1
+fi
+
+docker exec "$web_container" nginx -t
+docker exec "$web_container" nginx -s reload
