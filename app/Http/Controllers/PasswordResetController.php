@@ -2,19 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\ResetAccountPassword;
 use App\Http\Requests\ResetPasswordRequest;
-use App\Models\User;
-use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use SensitiveParameter;
-use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 class PasswordResetController extends Controller
 {
@@ -30,15 +25,8 @@ class PasswordResetController extends Controller
             'email.email' => 'メールアドレスを正しく入力してください。',
         ]);
 
-        $mailer = config('mail.default');
-        if (app()->isProduction() && in_array(config("mail.mailers.{$mailer}.transport"), ['log', 'array'], true)) {
+        if (! ResetAccountPassword::sendLink($validated['email'])) {
             return to_route('password.request')->withErrors(['request' => '再設定メールを送信できる設定がありません。']);
-        }
-
-        try {
-            Password::sendResetLink(['email' => Str::lower($validated['email'])]);
-        } catch (TransportExceptionInterface) {
-            Log::warning('Password reset email could not be sent.');
         }
 
         return to_route('password.request')->with('status', '登録済みのメールアドレスであれば、再設定リンクを送信しました。');
@@ -55,26 +43,7 @@ class PasswordResetController extends Controller
         $credentials['email'] = Str::lower($credentials['email']);
         $credentials['token'] = $token;
 
-        $status = DB::transaction(function () use ($credentials): string {
-            User::query()->where('email', $credentials['email'])->lockForUpdate()->first(['id']);
-
-            return Password::reset($credentials, function (User $user, #[SensitiveParameter] string $password): void {
-                $user->forceFill([
-                    'password' => Hash::make($password),
-                    'remember_token' => Str::random(60),
-                ])->save();
-
-                if (config('session.driver') === 'database') {
-                    DB::connection(config('session.connection'))->table(config('session.table'))
-                        ->where('user_id', $user->getKey())
-                        ->delete();
-                }
-
-                event(new PasswordReset($user));
-            });
-        });
-
-        if ($status !== Password::PasswordReset) {
+        if (ResetAccountPassword::reset($credentials) !== Password::PasswordReset) {
             return to_route('password.reset', ['token' => $token, 'email' => $credentials['email']])
                 ->withErrors(['request' => 'この再設定リンクは使用できません。ログイン画面から新しいリンクを申請してください。']);
         }

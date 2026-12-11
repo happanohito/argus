@@ -2,13 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\StoreServerMetrics;
+use App\Http\Requests\IngestServerMetricsRequest;
 use App\Models\Server;
 use App\Models\ServerMetric;
-use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-use Illuminate\Support\Facades\DB;
 
 class MonitoringController extends Controller
 {
@@ -33,38 +33,9 @@ class MonitoringController extends Controller
         return response()->json($this->snapshotData($server))->header('Cache-Control', 'no-store');
     }
 
-    public function ingest(Request $request, Server $server): Response
+    public function ingest(IngestServerMetricsRequest $request, Server $server): Response
     {
-        abort_unless($request->isSecure(), 403);
-
-        $token = $request->bearerToken();
-        abort_unless(is_string($token) && preg_match('/\A[a-f0-9]{64}\z/', $token) === 1, 401);
-
-        $hash = hash('sha256', $token);
-        abort_unless($server->monitoring_token_hash && hash_equals($server->monitoring_token_hash, $hash), 401);
-
-        $percentage = static function (string $attribute, mixed $value, Closure $fail): void {
-            if ((! is_int($value) && ! is_float($value)) || ! ($value >= 0 && $value <= 100)) {
-                $fail('The '.$attribute.' must be a number between 0 and 100.');
-            }
-        };
-        $metrics = $request->validate([
-            'cpu_percent' => ['required', $percentage],
-            'memory_percent' => ['required', $percentage],
-        ]);
-
-        DB::transaction(function () use ($server, $hash, $metrics): void {
-            $authenticatedServer = Server::query()->whereKey($server->getKey())
-                ->where('monitoring_token_hash', $hash)
-                ->lockForUpdate()
-                ->first();
-
-            abort_unless($authenticatedServer, 401);
-
-            $receivedAt = now();
-            $authenticatedServer->forceFill([...$metrics, 'metrics_received_at' => $receivedAt])->save();
-            $authenticatedServer->metrics()->create([...$metrics, 'received_at' => $receivedAt]);
-        });
+        abort_unless(StoreServerMetrics::store($server, $request->tokenHash(), $request->validated()), 401);
 
         return response()->noContent();
     }

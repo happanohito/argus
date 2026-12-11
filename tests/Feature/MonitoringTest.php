@@ -3,7 +3,9 @@
 use App\Models\Server;
 use App\Models\ServerMetric;
 use App\Models\User;
+use Illuminate\Database\Events\TransactionBeginning;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Event;
 
 uses(RefreshDatabase::class);
 
@@ -103,6 +105,21 @@ it('shows only the selected server metrics from the last hour in time order', fu
                 ['timestamp' => $oldest->timestamp, 'cpuPercent' => 50.0, 'memoryPercent' => 25.0],
                 ['timestamp' => $recent->timestamp, 'cpuPercent' => 0.0, 'memoryPercent' => 75.0],
             ]);
+});
+
+it('rejects a token rotated between request authorization and storing the sample', function () {
+    $server = Server::create(['name' => 'VM', 'host' => 'vm.internal']);
+    $token = str_repeat('a', 64);
+    $server->forceFill(['monitoring_token_hash' => hash('sha256', $token)])->save();
+
+    Event::listen(TransactionBeginning::class, function () use ($server): void {
+        $server->forceFill(['monitoring_token_hash' => hash('sha256', str_repeat('b', 64))])->save();
+    });
+
+    $endpoint = 'https://localhost'.route('api.server-metrics.store', $server, absolute: false);
+    $this->withToken($token)->postJson($endpoint, ['cpu_percent' => 50, 'memory_percent' => 50])->assertUnauthorized();
+    expect($server->refresh()->metrics_received_at)->toBeNull();
+    $this->assertDatabaseCount('server_metrics', 0);
 });
 
 it('prunes metrics after 24 hours and retains the server latest values', function () {

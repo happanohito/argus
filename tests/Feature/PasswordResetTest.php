@@ -121,10 +121,10 @@ it('rate limits reset link requests', function () {
     $this->post(route('password.email'), ['email' => 'unknown@example.test'])->assertTooManyRequests();
 });
 
-it('does not issue reset tokens with the log mailer in production', function () {
+it('does not issue reset tokens with a non-delivering mail path in production', function (string $mailer, array $overrides) {
     Notification::fake();
     $this->app->instance('env', 'production');
-    config(['mail.default' => 'log']);
+    config(['mail.default' => $mailer, ...$overrides]);
     $user = User::factory()->create();
     $csrfToken = Str::random(40);
 
@@ -133,4 +133,26 @@ it('does not issue reset tokens with the log mailer in production', function () 
 
     Notification::assertNothingSent();
     $this->assertDatabaseMissing('password_reset_tokens', ['email' => $user->email]);
+})->with([
+    'direct log' => ['log', []],
+    'direct array' => ['array', []],
+    'SMTP with log fallback' => ['failover', ['mail.mailers.failover.mailers' => ['smtp', 'log']]],
+    'URL transport override' => ['smtp', ['mail.mailers.smtp.url' => 'log://localhost']],
+    'nested fallback' => ['roundrobin', [
+        'mail.mailers.roundrobin.mailers' => ['smtp', 'failover'],
+        'mail.mailers.failover.mailers' => ['smtp', 'array'],
+    ]],
+]);
+
+it('accepts a failover mailer that only uses SMTP in production', function () {
+    Notification::fake();
+    $this->app->instance('env', 'production');
+    config(['mail.default' => 'failover']);
+    $user = User::factory()->create();
+    $csrfToken = Str::random(40);
+
+    $this->withSession(['_token' => $csrfToken])->post(route('password.email'), ['_token' => $csrfToken, 'email' => $user->email])
+        ->assertRedirect(route('password.request'))->assertSessionHas('status');
+
+    Notification::assertSentTo($user, ResetPassword::class);
 });

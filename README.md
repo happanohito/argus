@@ -37,6 +37,13 @@ php artisan test
 
 Pestの認証テストはインメモリのSQLiteを使います。アプリ本体の開発用データはPostgreSQLに保存します。
 
+管理者の同時更新と監視アラートの重複防止は、スキーマを作成できる専用の PostgreSQL テスト DB で検証できます。各テストが一時スキーマを作成し、終了時に削除します。
+
+```bash
+ARGUS_TEST_POSTGRES_URL='postgresql://USER:PASSWORD@127.0.0.1:5432/argus_test' \
+  php artisan test tests/Feature/PostgresConcurrencyTest.php
+```
+
 ## Google Cloud VMで本番構成を起動する
 
 開発用Composeとは別に、PHP-FPM、Nginx、PostgreSQL、スケジューラーを起動できます。VM上の `.env` に既存の `DB_DATABASE` と `DB_USERNAME` を保持し、`APP_ENV=production`、`APP_DEBUG=false`、`APP_URL=https://happanohito.tokyo` を設定します。この構成ではVM上のNginxが直接HTTPSを受けるため、以前の手順で `ARGUS_TRUSTED_PROXIES=*` を設定していた場合は、その行を `.env` から削除して `app` と `scheduler` を再作成します。

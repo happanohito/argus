@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Actions\CreateAccount;
+use App\Actions\UpdateAccount;
 use App\Http\Requests\StoreAccountRequest;
 use App\Http\Requests\UpdateAccountRequest;
 use App\Models\User;
@@ -10,10 +11,6 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Password;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -81,51 +78,7 @@ class AccountController extends Controller
         $actor = $request->user();
         $passwordChanged = isset($attributes['password']);
 
-        try {
-            DB::transaction(function () use ($account, $actor, $attributes, $passwordChanged): void {
-                // Lock administrators in the same order so concurrent changes cannot remove the last one.
-                $accounts = User::query()
-                    ->where('is_admin', true)
-                    ->orWhereKey([$actor->getKey(), $account->getKey()])
-                    ->orderBy('id')
-                    ->lockForUpdate()
-                    ->get()
-                    ->keyBy('id');
-
-                abort_unless($accounts->get($actor->getKey())?->is_admin, 403);
-                $target = $accounts->get($account->getKey());
-                abort_if($target === null, 404);
-
-                $isAdmin = $attributes['role'] === 'admin';
-                if ($target->is_admin && ! $isAdmin && $accounts->where('is_admin', true)->count() === 1) {
-                    throw ValidationException::withMessages(['role' => '最後の管理者は一般ユーザーに変更できません。']);
-                }
-
-                if ($target->email !== $attributes['email'] || $passwordChanged) {
-                    Password::deleteToken($target);
-                    $target->remember_token = Str::random(60);
-                }
-
-                $target->forceFill([
-                    'name' => $attributes['name'],
-                    'email' => $attributes['email'],
-                    'is_admin' => $isAdmin,
-                ]);
-
-                if ($passwordChanged) {
-                    $target->password = Hash::make($attributes['password']);
-                    if (config('session.driver') === 'database') {
-                        DB::connection(config('session.connection'))->table(config('session.table'))
-                            ->where('user_id', $target->getKey())
-                            ->delete();
-                    }
-                }
-
-                $target->save();
-            }, attempts: 3);
-        } catch (UniqueConstraintViolationException) {
-            throw ValidationException::withMessages(['email' => 'このメールアドレスはすでに使われています。']);
-        }
+        UpdateAccount::update($actor, $account, $attributes);
 
         if ($actor->is($account)) {
             if ($passwordChanged) {
