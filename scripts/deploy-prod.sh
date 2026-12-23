@@ -57,3 +57,7 @@ if ! status="$(curl --fail --silent --show-error --location --max-redirs 1 \
   printf 'argus HTTP health check failed (status: %s).\n' "${status:-unavailable}" >&2
   exit 1
 fi
+
+if ! docker builder prune -af --filter "until=168h"; then
+  printf '%s\n' 'Warning: Failed to prune Docker build cache.' >&2
+fi
